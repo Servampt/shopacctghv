@@ -18,6 +18,7 @@
   let adminTab = 'accounts';
   let selectedTopup = 200000;
   let activeGalleryIdx = 0;
+  let topupPollTimer = null;
 
   function esc(str) {
     return String(str ?? '')
@@ -682,7 +683,9 @@
               <h2>Nạp tiền ví tự động (VietQR)</h2>
               <p>Số dư hiện tại: <strong class="text-primary">${S.formatVND(st.user.balance)}</strong></p>
             </div>
-            ${!st.user.id ? `<button class="btn btn-primary btn-sm" id="topup-login-btn">Đăng nhập để lấy mã nạp</button>` : ''}
+            ${st.user.id
+              ? `<button class="btn btn-outline btn-sm" id="check-balance-btn">↻ Kiểm tra số dư ngay</button>`
+              : `<button class="btn btn-primary btn-sm" id="topup-login-btn">Đăng nhập để lấy mã nạp</button>`}
           </div>
 
           <div class="two-col">
@@ -751,6 +754,30 @@
     `;
 
     document.getElementById('topup-login-btn')?.addEventListener('click', () => openAuthModal('login'));
+    document.getElementById('check-balance-btn')?.addEventListener('click', async () => {
+      const prev = S.getState().user.balance;
+      await S.refresh();
+      const now = S.getState().user.balance;
+      if (now > prev) showToast(`🎉 Số dư ví vừa tăng +${S.formatVND(now - prev)}!`, 'success');
+      else showToast('Đã cập nhật số dư mới nhất.');
+      renderTopup();
+    });
+    if (st.user.id && !topupPollTimer) {
+      topupPollTimer = setInterval(async () => {
+        if (getCurrentRoute().path !== '/nap-tien') {
+          clearInterval(topupPollTimer);
+          topupPollTimer = null;
+          return;
+        }
+        const prev = S.getState().user.balance;
+        await S.refresh();
+        const now = S.getState().user.balance;
+        if (now > prev) {
+          showToast(`🎉 Nhận tiền thành công +${S.formatVND(now - prev)}!`, 'success');
+          renderTopup();
+        }
+      }, 8000);
+    }
     document.querySelectorAll('[data-amt]').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedTopup = Number(btn.getAttribute('data-amt'));
@@ -1009,6 +1036,23 @@
   // ---------- View 7: Admin Panel ----------
   function renderAdmin() {
     const st = S.getState();
+    if (!st.user.id || st.user.role !== 'ADMIN') {
+      appEl.innerHTML = `
+        <section class="section">
+          <div class="container" style="max-width:600px;">
+            <div class="empty-state">
+              <div class="emoji">🔐</div>
+              <h3>Khu vực dành riêng cho Quản trị viên (ADMIN)</h3>
+              <p>${st.user.id ? 'Tài khoản hiện tại của bạn chưa có quyền ADMIN.' : 'Vui lòng đăng nhập bằng tài khoản ADMIN để quản lý shop.'}</p>
+              ${!st.user.id ? `<button class="btn btn-primary mt-2" id="admin-login-btn">Đăng nhập Admin</button>` : `<a href="#/" class="btn btn-outline mt-2">Về trang chủ</a>`}
+            </div>
+          </div>
+        </section>
+      `;
+      document.getElementById('admin-login-btn')?.addEventListener('click', () => openAuthModal('login'));
+      return;
+    }
+
     const revenue = st.orders.reduce((s, o) => s + o.finalAmount, 0);
     const available = st.accounts.filter((a) => a.status === 'AVAILABLE').length;
     const pendingConsign = st.consignments.filter((c) => c.status === 'PENDING').length;
@@ -1018,8 +1062,8 @@
         <div class="container">
           <div class="section-head">
             <div>
-              <h2>Quản trị shopacctghv (Admin Demo)</h2>
-              <p>Thêm/sửa acc, duyệt phiếu Thu mua &amp; Ký gửi và theo dõi doanh thu</p>
+              <h2>Quản trị shopacctghv (Admin)</h2>
+              <p>Thêm/sửa acc, duyệt Thu mua &amp; Ký gửi, cộng/trừ tiền ví thành viên</p>
             </div>
             <button class="btn btn-primary" id="admin-add-acc-btn">+ Đăng acc mới</button>
           </div>
@@ -1027,7 +1071,7 @@
           <div class="stats-grid mb-3">
             <div class="stat-card">
               <div class="stat-icon gold">💰</div>
-              <div><div class="val">${S.formatVND(revenue)}</div><div class="lbl">Doanh thu (phiên demo)</div></div>
+              <div><div class="val">${S.formatVND(revenue)}</div><div class="lbl">Doanh thu (đơn đã ghi nhận)</div></div>
             </div>
             <div class="stat-card">
               <div class="stat-icon sage">📦</div>
@@ -1035,7 +1079,7 @@
             </div>
             <div class="stat-card">
               <div class="stat-icon rose">🧾</div>
-              <div><div class="val">${st.orders.length}</div><div class="lbl">Đơn hàng đã bán</div></div>
+              <div><div class="val">${st.orders.length}</div><div class="lbl">Đơn hàng</div></div>
             </div>
             <div class="stat-card">
               <div class="stat-icon gold">📩</div>
@@ -1047,6 +1091,7 @@
             <button class="tab-btn ${adminTab === 'accounts' ? 'active' : ''}" data-atab="accounts">Kho acc (${st.accounts.length})</button>
             <button class="tab-btn ${adminTab === 'consignments' ? 'active' : ''}" data-atab="consignments">Thu mua / Ký gửi (${st.consignments.length})</button>
             <button class="tab-btn ${adminTab === 'orders' ? 'active' : ''}" data-atab="orders">Đơn hàng (${st.orders.length})</button>
+            <button class="tab-btn ${adminTab === 'users' ? 'active' : ''}" data-atab="users">Người dùng &amp; Ví (${st.adminUsers.length})</button>
           </div>
 
           ${adminTab === 'accounts' ? `
@@ -1080,7 +1125,7 @@
                 <tbody>
                   ${st.consignments.map((c) => `
                     <tr>
-                      <td><strong>${esc(c.id)}</strong></td>
+                      <td><strong>${esc(c.code || c.id)}</strong></td>
                       <td>${c.type === 'CONSIGN' ? 'Ký gửi (10%)' : 'Thu mua'}</td>
                       <td>${esc(c.server)} • Lv.${c.level} • VIP ${c.vipLevel}</td>
                       <td><strong>${S.formatVND(c.expectedPrice)}</strong></td>
@@ -1094,6 +1139,28 @@
                       </td>
                     </tr>
                   `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : adminTab === 'users' ? `
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Email</th><th>Tên</th><th>Quyền</th><th>Số dư ví</th><th>Thao tác</th></tr></thead>
+                <tbody>
+                  ${st.adminUsers.length ? st.adminUsers.map((u) => `
+                    <tr>
+                      <td><strong>${esc(u.email)}</strong></td>
+                      <td>${esc(u.full_name || '—')}</td>
+                      <td>${u.role === 'ADMIN' ? '<span class="badge badge-vip">ADMIN</span>' : '<span class="badge badge-sold">USER</span>'}</td>
+                      <td><strong class="text-primary">${S.formatVND(u.balance)}</strong></td>
+                      <td>
+                        <div class="flex-gap" style="gap:6px;">
+                          <button class="btn btn-sm btn-secondary" data-adj-user="${esc(u.id)}" data-adj-email="${esc(u.email)}" data-adj-bal="${u.balance}">+ / - Tiền</button>
+                          ${u.id !== st.user.id ? `<button class="btn btn-sm btn-outline" data-role-user="${esc(u.id)}" data-next-role="${u.role === 'ADMIN' ? 'USER' : 'ADMIN'}">${u.role === 'ADMIN' ? 'Hạ USER' : 'Đặt ADMIN'}</button>` : ''}
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('') : `<tr><td colspan="5" style="text-align:center;" class="text-muted">Đang tải danh sách người dùng...</td></tr>`}
                 </tbody>
               </table>
             </div>
@@ -1116,15 +1183,64 @@
                   </tbody>
                 </table>
               </div>
-            ` : `<div class="empty-state"><div class="emoji">📋</div><h3>Chưa có đơn hàng nào trong phiên demo</h3></div>`}
+            ` : `<div class="empty-state"><div class="emoji">📋</div><h3>Chưa có đơn hàng nào</h3></div>`}
           `}
         </div>
       </section>
     `;
 
     document.querySelectorAll('[data-atab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         adminTab = btn.getAttribute('data-atab');
+        if (adminTab === 'users') {
+          const res = await S.fetchAdminUsers();
+          if (!res.ok) showToast(res.message, 'error');
+        }
+        renderAdmin();
+      });
+    });
+
+    document.querySelectorAll('[data-adj-user]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const uid = btn.getAttribute('data-adj-user');
+        const email = btn.getAttribute('data-adj-email');
+        const curBal = Number(btn.getAttribute('data-adj-bal'));
+        openModal(`
+          <div class="modal-head">
+            <h3>Điều chỉnh số dư ví</h3>
+            <button class="icon-btn" onclick="document.getElementById('modal-backdrop').classList.remove('open')">✕</button>
+          </div>
+          <p class="text-muted" style="margin-top:0;">Tài khoản: <strong>${esc(email)}</strong> • Hiện có: <strong>${S.formatVND(curBal)}</strong></p>
+          <form id="adj-bal-form">
+            <div class="field mb-2">
+              <label>Số tiền (+ để cộng, - để trừ, VD: 100000 hoặc -50000)</label>
+              <input type="number" class="input" name="amount" placeholder="100000" required />
+            </div>
+            <div class="field mb-3">
+              <label>Lý do / Ghi chú</label>
+              <input class="input" name="note" placeholder="VD: Cộng tiền nạp tay / Hoàn tiền đơn..." />
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Xác nhận cập nhật</button>
+          </form>
+        `);
+        document.getElementById('adj-bal-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const res = await S.adminAdjustBalance(uid, Number(fd.get('amount')), fd.get('note'));
+          if (!res.ok) return showToast(res.message, 'error');
+          closeModal();
+          showToast(`Đã cập nhật ví thành công! Số dư mới: ${S.formatVND(res.balance)}`, 'success');
+          renderAdmin();
+        });
+      });
+    });
+
+    document.querySelectorAll('[data-role-user]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const uid = btn.getAttribute('data-role-user');
+        const nextRole = btn.getAttribute('data-next-role');
+        const res = await S.adminSetRole(uid, nextRole);
+        showToast(res.ok ? `Đã đổi quyền thành ${nextRole}.` : res.message, res.ok ? 'success' : 'error');
         renderAdmin();
       });
     });
@@ -1366,6 +1482,7 @@
       showToast(res.message, res.ok ? 'success' : 'error');
       if (res.ok) {
         closeModal();
+        updateHeader();
         render();
       }
     });

@@ -89,6 +89,7 @@
     consignments: [],
     orders: [],
     transactions: [],
+    adminUsers: [],
     favorites: loadFavs()
   };
 
@@ -254,8 +255,11 @@
 
     async signIn(email, password) {
       if (!sb) return { ok: false, message: 'Chưa kết nối Supabase.' };
-      const { error } = await sb.auth.signInWithPassword({ email, password });
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
       if (error) return { ok: false, message: error.message };
+      state.session = data.session;
+      await Promise.all([refreshPublicData(), refreshUserData()]);
+      emit();
       return { ok: true, message: 'Đăng nhập thành công!' };
     },
 
@@ -270,6 +274,9 @@
       if (!data.session) {
         return { ok: true, message: 'Đăng ký thành công! Vui lòng kiểm tra email để xác nhận tài khoản.' };
       }
+      state.session = data.session;
+      await Promise.all([refreshPublicData(), refreshUserData()]);
+      emit();
       return { ok: true, message: 'Đăng ký & đăng nhập thành công!' };
     },
 
@@ -447,6 +454,69 @@
       await refreshPublicData();
       emit();
       return { ok: true };
+    },
+
+    async fetchAdminUsers() {
+      if (!state.session?.access_token || state.user.role !== 'ADMIN') {
+        return { ok: false, message: 'Không có quyền Admin.' };
+      }
+      try {
+        const res = await fetch('/api/admin', {
+          headers: { Authorization: `Bearer ${state.session.access_token}` }
+        });
+        const data = await res.json();
+        if (!res.ok) return { ok: false, message: data.error || 'Lỗi tải danh sách người dùng.' };
+        state.adminUsers = data.users || [];
+        return { ok: true, users: state.adminUsers };
+      } catch (e) {
+        return { ok: false, message: 'Không kết nối được /api/admin.' };
+      }
+    },
+
+    async adminAdjustBalance(userId, amount, note) {
+      if (!state.session?.access_token || state.user.role !== 'ADMIN') {
+        return { ok: false, message: 'Không có quyền Admin.' };
+      }
+      try {
+        const res = await fetch('/api/admin', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${state.session.access_token}`
+          },
+          body: JSON.stringify({ action: 'ADJUST_BALANCE', userId, amount, note })
+        });
+        const data = await res.json();
+        if (!res.ok) return { ok: false, message: data.error || 'Lỗi điều chỉnh số dư.' };
+        await Promise.all([refreshUserData(), this.fetchAdminUsers()]);
+        emit();
+        return { ok: true, balance: data.balance };
+      } catch {
+        return { ok: false, message: 'Không kết nối được /api/admin.' };
+      }
+    },
+
+    async adminSetRole(userId, role) {
+      if (!state.session?.access_token || state.user.role !== 'ADMIN') {
+        return { ok: false, message: 'Không có quyền Admin.' };
+      }
+      try {
+        const res = await fetch('/api/admin', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${state.session.access_token}`
+          },
+          body: JSON.stringify({ action: 'SET_ROLE', userId, role })
+        });
+        const data = await res.json();
+        if (!res.ok) return { ok: false, message: data.error || 'Lỗi đổi quyền.' };
+        await this.fetchAdminUsers();
+        emit();
+        return { ok: true };
+      } catch {
+        return { ok: false, message: 'Không kết nối được /api/admin.' };
+      }
     }
   };
 })();
