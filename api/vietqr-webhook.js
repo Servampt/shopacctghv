@@ -40,12 +40,12 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Invalid transaction payload' });
     }
 
-    // Tìm mã user dạng UUID trong nội dung CK: "TGHV <uuid>"
-    const match = content.match(/TGHV\s+([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i);
+    // Tìm mã user dạng UUID trong nội dung CK: hỗ trợ cả có dấu '-' và bị ngân hàng bỏ dấu '-'
+    const match = content.match(/TGHV\s*([0-9a-f]{8})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{12})/i);
     if (!match) {
       return res.status(200).json({ ok: true, ignored: true, reason: 'No matching TGHV user memo' });
     }
-    const userId = match[1];
+    const userId = `${match[1]}-${match[2]}-${match[3]}-${match[4]}-${match[5]}`.toLowerCase();
 
     // Gọi RPC atomic trên Supabase bằng Service Role Key
     const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/process_vietqr_deposit`, {
