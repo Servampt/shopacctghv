@@ -1163,6 +1163,11 @@
                   <label for="cg-zalo">Số điện thoại / Zalo liên hệ</label>
                   <input class="input" id="cg-zalo" name="contactZalo" placeholder="VD: 0912 345 678" required />
                 </div>
+                <div class="field mb-2">
+                  <label for="cg-images">Ảnh chụp màn hình acc (tối đa 4 ảnh, tự nén nhẹ)</label>
+                  <input type="file" class="input" id="cg-images" accept="image/*" multiple style="padding:7px 10px;" />
+                  <div class="upload-previews" id="cg-previews"></div>
+                </div>
                 <div class="field mb-3">
                   <label for="cg-desc">Mô tả nổi bật (hoa hiếm, trang phục, KNB còn lại...)</label>
                   <textarea class="textarea" id="cg-desc" name="description" placeholder="VD: Có set Sen Vàng, còn 6.000 KNB, thẻ tháng còn 18 ngày..." required></textarea>
@@ -1193,6 +1198,11 @@
                       <div class="text-muted mt-1" style="font-size:0.84rem;">
                         ${esc(c.server)} • Lv.${c.level} • VIP ${c.vipLevel} • ${c.outfitCount} bộ • <strong class="tabular">${S.formatVND(c.expectedPrice)}</strong>
                       </div>
+                      ${Array.isArray(c.images) && c.images.length ? `
+                        <div class="consign-thumbs mt-1">
+                          ${c.images.map((src, i) => `<img src="${esc(src)}" alt="Ảnh acc ${i + 1}" data-zoom-src="${esc(src)}" />`).join('')}
+                        </div>
+                      ` : ''}
                       <div class="mt-1" style="font-size:0.82rem; color:var(--text-muted);">
                         Ghi chú admin: ${esc(c.adminNote || 'Đang chờ xử lý')}
                       </div>
@@ -1206,6 +1216,72 @@
       </section>
     `;
 
+    // Multi-image upload with client-side compression (max 800px, JPEG 0.72)
+    let uploadedImages = [];
+    const previewEl = document.getElementById('cg-previews');
+    const fileInput = document.getElementById('cg-images');
+
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Không đọc được ảnh'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('File ảnh không hợp lệ'));
+          img.onload = () => {
+            const maxW = 800;
+            const scale = img.width > maxW ? maxW / img.width : 1;
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderPreviews() {
+      previewEl.innerHTML = uploadedImages.map((src, idx) => `
+        <div class="upload-thumb">
+          <img src="${esc(src)}" alt="Preview ${idx + 1}" />
+          <button type="button" class="upload-remove" data-rm-img="${idx}" aria-label="Xóa ảnh">✕</button>
+        </div>
+      `).join('');
+      previewEl.querySelectorAll('[data-rm-img]').forEach((b) => {
+        b.addEventListener('click', () => {
+          uploadedImages.splice(Number(b.getAttribute('data-rm-img')), 1);
+          renderPreviews();
+        });
+      });
+    }
+
+    fileInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      const remain = Math.max(0, 4 - uploadedImages.length);
+      if (!remain) {
+        showToast('Chỉ được tải lên tối đa 4 ảnh.', 'error');
+        fileInput.value = '';
+        return;
+      }
+      for (const f of files.slice(0, remain)) {
+        try {
+          const dataUrl = await compressImage(f);
+          uploadedImages.push(dataUrl);
+        } catch (err) {
+          showToast(err.message || 'Lỗi xử lý ảnh', 'error');
+        }
+      }
+      fileInput.value = '';
+      renderPreviews();
+    });
+
+    appEl.querySelectorAll('[data-zoom-src]').forEach((img) => {
+      img.addEventListener('click', () => openLightbox(img.getAttribute('data-zoom-src')));
+    });
+
     document.getElementById('consign-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = e.target.querySelector('button[type="submit"]');
@@ -1213,11 +1289,14 @@
       const origText = btn.textContent;
       btn.textContent = 'Đang gửi phiếu...';
       const fd = new FormData(e.target);
-      const res = await S.addConsignment(Object.fromEntries(fd.entries()));
+      const payload = Object.fromEntries(fd.entries());
+      payload.images = uploadedImages;
+      const res = await S.addConsignment(payload);
       btn.disabled = false;
       btn.textContent = origText;
       if (!res.ok) return showToast(res.message, 'error');
       showToast(`Đã gửi phiếu ${res.id} thành công!`, 'success');
+      uploadedImages = [];
       e.target.reset();
       renderConsignment();
     });
@@ -1323,10 +1402,13 @@
     `;
 
     document.getElementById('login-open-btn')?.addEventListener('click', () => openAuthModal('login'));
-    document.getElementById('logout-btn')?.addEventListener('click', async () => {
+    document.getElementById('logout-btn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'Đang đăng xuất...';
       await S.signOut();
-      showToast('Đã đăng xuất.');
-      renderProfile();
+      showToast('Đã đăng xuất. Đang làm mới trang...');
+      setTimeout(() => window.location.reload(), 200);
     });
     appEl.querySelectorAll('[data-ptab]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1365,9 +1447,11 @@
       });
     }
 
-    const revenue = st.orders.reduce((s, o) => s + o.finalAmount, 0);
+    const allOrders = st.adminOrders || [];
+    const allConsigns = st.adminConsignments || [];
+    const revenue = allOrders.reduce((s, o) => s + o.finalAmount, 0);
     const available = st.accounts.filter((a) => a.status === 'AVAILABLE').length;
-    const pendingConsign = st.consignments.filter((c) => c.status === 'PENDING').length;
+    const pendingConsign = allConsigns.filter((c) => c.status === 'PENDING').length;
 
     const filteredAccounts = st.accounts.filter((a) => {
       if (adminFilter.status && a.status !== adminFilter.status) return false;
@@ -1378,7 +1462,7 @@
       return true;
     });
 
-    const filteredOrders = st.orders.filter((o) => {
+    const filteredOrders = allOrders.filter((o) => {
       if (!adminFilter.orderQ) return true;
       const q = adminFilter.orderQ.toLowerCase();
       return [o.id, o.accountCode, o.accountTitle].some((v) => String(v).toLowerCase().includes(q));
@@ -1407,7 +1491,7 @@
             </div>
             <div class="stat-card">
               <div class="stat-icon rose">🧾</div>
-              <div><div class="val">${st.orders.length}</div><div class="lbl">Đơn hàng</div></div>
+              <div><div class="val">${allOrders.length}</div><div class="lbl">Đơn hàng</div></div>
             </div>
             <div class="stat-card">
               <div class="stat-icon gold">📩</div>
@@ -1417,8 +1501,8 @@
 
           <div class="tabs">
             <button class="tab-btn ${adminTab === 'accounts' ? 'active' : ''}" type="button" data-atab="accounts">Kho acc (${st.accounts.length})</button>
-            <button class="tab-btn ${adminTab === 'consignments' ? 'active' : ''}" type="button" data-atab="consignments">Thu mua / Ký gửi (${st.consignments.length})</button>
-            <button class="tab-btn ${adminTab === 'orders' ? 'active' : ''}" type="button" data-atab="orders">Đơn hàng (${st.orders.length})</button>
+            <button class="tab-btn ${adminTab === 'consignments' ? 'active' : ''}" type="button" data-atab="consignments">Thu mua / Ký gửi (${allConsigns.length})</button>
+            <button class="tab-btn ${adminTab === 'orders' ? 'active' : ''}" type="button" data-atab="orders">Đơn hàng (${allOrders.length})</button>
             <button class="tab-btn ${adminTab === 'users' ? 'active' : ''}" type="button" data-atab="users">Người dùng &amp; Ví (${st.adminUsers.length})</button>
           </div>
 
@@ -1459,13 +1543,18 @@
           ` : adminTab === 'consignments' ? `
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Mã</th><th>Loại</th><th>Thông số</th><th>Giá mong muốn</th><th>Zalo</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                <thead><tr><th>Mã</th><th>Loại</th><th>Thông số</th><th>Ảnh</th><th>Giá mong muốn</th><th>Zalo</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody>
-                  ${st.consignments.length ? st.consignments.map((c) => `
+                  ${allConsigns.length ? allConsigns.map((c) => `
                     <tr>
                       <td><strong>${esc(c.code || c.id)}</strong></td>
                       <td>${c.type === 'CONSIGN' ? 'Ký gửi (10%)' : 'Thu mua'}</td>
                       <td>${esc(c.server)} • Lv.${c.level} • VIP ${c.vipLevel}</td>
+                      <td>
+                        ${Array.isArray(c.images) && c.images.length
+                          ? `<div class="consign-thumbs">${c.images.map((src, i) => `<img src="${esc(src)}" alt="Ảnh ${i + 1}" data-zoom-src="${esc(src)}" />`).join('')}</div>`
+                          : '<span class="text-muted">—</span>'}
+                      </td>
                       <td><strong>${S.formatVND(c.expectedPrice)}</strong></td>
                       <td>${esc(c.contactZalo)}</td>
                       <td>${statusBadge(c.status)}</td>
@@ -1476,7 +1565,7 @@
                         </div>
                       </td>
                     </tr>
-                  `).join('') : `<tr><td colspan="7" class="text-muted" style="text-align:center;">Chưa có phiếu thu mua / ký gửi nào.</td></tr>`}
+                  `).join('') : `<tr><td colspan="8" class="text-muted" style="text-align:center;">Chưa có phiếu thu mua / ký gửi nào.</td></tr>`}
                 </tbody>
               </table>
             </div>
@@ -1529,6 +1618,10 @@
         </div>
       </section>
     `;
+
+    appEl.querySelectorAll('[data-zoom-src]').forEach((img) => {
+      img.addEventListener('click', () => openLightbox(img.getAttribute('data-zoom-src')));
+    });
 
     appEl.querySelectorAll('[data-atab]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1927,6 +2020,10 @@
       showToast(res.message, res.ok ? 'success' : 'error');
       if (res.ok) {
         closeModal();
+        if (isLogin || !res.message.includes('kiểm tra email')) {
+          setTimeout(() => window.location.reload(), 250);
+          return;
+        }
         updateHeader();
         render();
       }

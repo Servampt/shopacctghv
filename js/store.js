@@ -17,7 +17,7 @@
   const CRED_COLS = 'account_id,username,password,email,email_password,note';
   const TX_COLS = 'id,type,amount,reference_code,note,created_at';
   const CONSIGN_COLS =
-    'id,code,type,server,level,vip_level,outfit_count,bind_type,expected_price,commission_rate,contact_zalo,description,status,admin_note,created_at';
+    'id,code,type,server,level,vip_level,outfit_count,bind_type,expected_price,commission_rate,contact_zalo,description,images,status,admin_note,created_at';
 
   function loadFavs() {
     try {
@@ -87,6 +87,7 @@
       commissionRate: Number(row.commission_rate) || 10,
       contactZalo: row.contact_zalo,
       description: row.description || '',
+      images: Array.isArray(row.images) ? row.images : [],
       status: row.status,
       adminNote: row.admin_note || '',
       createdAt: row.created_at ? new Date(row.created_at).toLocaleString('vi-VN') : ''
@@ -110,7 +111,9 @@
     accounts: sb ? [] : JSON.parse(JSON.stringify(window.TGHV_SEED.accounts)),
     coupons: sb ? [] : JSON.parse(JSON.stringify(window.TGHV_SEED.coupons)),
     consignments: [],
+    adminConsignments: [],
     orders: [],
+    adminOrders: [],
     transactions: [],
     adminUsers: [],
     adminUsersLoaded: false,
@@ -173,22 +176,27 @@
   }
 
   async function refreshUserData() {
+    // Luôn dọn sạch dữ liệu cũ trước khi nạp user mới để tránh lẫn dữ liệu giữa các tài khoản
+    state.orders = [];
+    state.adminOrders = [];
+    state.transactions = [];
+    state.consignments = [];
+    state.adminConsignments = [];
+
     if (!sb || !state.session?.user) {
       state.user = { id: null, name: 'Chưa đăng nhập', email: '', role: 'USER', balance: 0 };
-      state.orders = [];
-      state.transactions = [];
-      state.consignments = [];
       state.adminUsers = [];
       state.adminUsersLoaded = false;
       return;
     }
 
     const uid = state.session.user.id;
+    // Chỉ lấy đúng dữ liệu CỦA RIÊNG uid hiện tại cho trang Hồ sơ & Nạp tiền
     const [profRes, ordRes, txRes, conRes] = await Promise.all([
       sb.from('profiles').select(PROFILE_COLS).eq('id', uid).maybeSingle(),
-      sb.from('orders').select(ORDER_COLS).order('created_at', { ascending: false }),
-      sb.from('wallet_transactions').select(TX_COLS).order('created_at', { ascending: false }).limit(30),
-      sb.from('consignments').select(CONSIGN_COLS).order('created_at', { ascending: false })
+      sb.from('orders').select(ORDER_COLS).eq('user_id', uid).order('created_at', { ascending: false }),
+      sb.from('wallet_transactions').select(TX_COLS).eq('user_id', uid).order('created_at', { ascending: false }).limit(30),
+      sb.from('consignments').select(CONSIGN_COLS).eq('user_id', uid).order('created_at', { ascending: false })
     ]);
 
     if (profRes.data) {
@@ -250,6 +258,31 @@
 
     if (!conRes.error && Array.isArray(conRes.data)) {
       state.consignments = conRes.data.map(mapConsignment);
+    }
+
+    // Nếu là ADMIN, tải riêng toàn bộ đơn hàng & phiếu ký gửi cho trang /admin
+    if (state.user.role === 'ADMIN') {
+      const [allOrdRes, allConRes] = await Promise.all([
+        sb.from('orders').select(ORDER_COLS).order('created_at', { ascending: false }).limit(100),
+        sb.from('consignments').select(CONSIGN_COLS).order('created_at', { ascending: false }).limit(100)
+      ]);
+      if (!allOrdRes.error && Array.isArray(allOrdRes.data)) {
+        state.adminOrders = allOrdRes.data.map((o) => ({
+          id: o.order_code,
+          accountId: o.account_id,
+          accountCode: o.accounts?.code || 'ACC',
+          accountTitle: o.accounts?.title || '',
+          amount: Number(o.amount),
+          discountAmount: Number(o.discount_amount),
+          finalAmount: Number(o.final_amount),
+          paymentMethod: o.payment_method,
+          status: o.status,
+          createdAt: new Date(o.created_at).toLocaleString('vi-VN')
+        }));
+      }
+      if (!allConRes.error && Array.isArray(allConRes.data)) {
+        state.adminConsignments = allConRes.data.map(mapConsignment);
+      }
     }
   }
 
@@ -391,6 +424,7 @@
       const code = `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
       if (!sb) return { ok: false, message: 'Chưa kết nối Supabase.' };
 
+      const images = Array.isArray(payload.images) ? payload.images.slice(0, 6) : [];
       const { error } = await sb.from('consignments').insert({
         code,
         user_id: state.session?.user?.id || null,
@@ -404,6 +438,7 @@
         commission_rate: payload.type === 'CONSIGN' ? 10 : 0,
         contact_zalo: String(payload.contactZalo || '').trim(),
         description: String(payload.description || '').trim(),
+        images,
         status: 'PENDING'
       });
 
@@ -427,7 +462,9 @@
 
     // Không tự động đăng bán acc với mật khẩu giả; tạo bản nháp để Admin kiểm tra & điền credentials thật
     buildDraftFromConsignment(consignmentId) {
-      const c = state.consignments.find((x) => x.id === consignmentId);
+      const c =
+        state.adminConsignments.find((x) => x.id === consignmentId) ||
+        state.consignments.find((x) => x.id === consignmentId);
       if (!c) return null;
       const code = `TGHV-${String(Math.floor(100 + Math.random() * 899))}`;
       return {
@@ -446,7 +483,7 @@
         bindType: c.bindType,
         status: 'RESERVED',
         featured: false,
-        images: ['assets/acc-outfit-collection.svg'],
+        images: Array.isArray(c.images) && c.images.length ? c.images : ['assets/acc-outfit-collection.svg'],
         description: c.description || '',
         credentials: {
           username: '',

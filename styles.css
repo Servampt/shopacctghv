@@ -1647,3 +1647,51 @@ tr:last-child td {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Consignment Image Upload & Previews ---------- */
+.upload-previews, .consign-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.upload-thumb {
+  position: relative;
+  width: 76px;
+  height: 60px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-soft);
+}
+
+.upload-thumb img, .consign-thumbs img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.consign-thumbs img {
+  width: 52px;
+  height: 42px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  cursor: zoom-in;
+}
+
+.upload-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(44, 32, 30, 0.78);
+  color: #fff;
+  font-size: 0.7rem;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
