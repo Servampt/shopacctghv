@@ -609,33 +609,20 @@
         }
       });
 
-      document.getElementById('buy-now-btn').addEventListener('click', () => {
-        const res = S.buyAccount(acc.id, appliedCode, 'WALLET');
+      document.getElementById('buy-now-btn').addEventListener('click', async () => {
+        const btn = document.getElementById('buy-now-btn');
+        btn.disabled = true;
+        const res = await S.buyAccount(acc.id, appliedCode);
+        btn.disabled = false;
         if (!res.ok) {
           showToast(res.message, 'error');
-          if (res.code === 'INSUFFICIENT_BALANCE') {
-            openModal(`
-              <div class="modal-head">
-                <h3>Số dư ví chưa đủ</h3>
-                <button class="icon-btn" onclick="document.getElementById('modal-backdrop').classList.remove('open')">✕</button>
-              </div>
-              <p class="text-muted">${esc(res.message)}</p>
-              <div class="flex-gap mt-3">
-                <a href="#/nap-tien" class="btn btn-primary" onclick="document.getElementById('modal-backdrop').classList.remove('open')">Đi đến nạp tiền VietQR</a>
-                <button class="btn btn-outline" id="quick-topup-btn">Nạp nhanh +${S.formatVND(Math.ceil(res.needed / 10000) * 10000)} (Demo)</button>
-              </div>
-            `);
-            document.getElementById('quick-topup-btn')?.addEventListener('click', () => {
-              S.deposit(Math.ceil(res.needed / 10000) * 10000, 'Nạp nhanh VietQR (Demo)');
-              closeModal();
-              showToast('Đã nạp ví thành công! Bạn có thể bấm Mua ngay.', 'success');
-              renderDetail(accId);
-            });
+          if (res.code === 'NEED_LOGIN') {
+            openAuthModal('login');
           }
           return;
         }
         showToast(res.message, 'success');
-        showOrderSuccessModal(res.order);
+        if (res.order) showOrderSuccessModal(res.order);
         renderDetail(accId);
       });
     }
@@ -680,11 +667,11 @@
     });
   }
 
-  // ---------- View 4: Top-up (VietQR Demo) ----------
+  // ---------- View 4: Top-up (VietQR Live Ready) ----------
   function renderTopup() {
     const st = S.getState();
     const presets = [50000, 100000, 200000, 500000, 1000000, 2000000];
-    const memo = `SHOPACCTGHV NAP${String(selectedTopup / 1000)}K`;
+    const memo = st.user.id ? `TGHV ${st.user.id}` : 'TGHV DANG-NHAP-DE-LAY-MA';
     const qrUrl = `https://img.vietqr.io/image/MB-0987654321-compact2.png?amount=${selectedTopup}&addInfo=${encodeURIComponent(memo)}&accountName=SHOPACCTGHV`;
 
     appEl.innerHTML = `
@@ -695,6 +682,7 @@
               <h2>Nạp tiền ví tự động (VietQR)</h2>
               <p>Số dư hiện tại: <strong class="text-primary">${S.formatVND(st.user.balance)}</strong></p>
             </div>
+            ${!st.user.id ? `<button class="btn btn-primary btn-sm" id="topup-login-btn">Đăng nhập để lấy mã nạp</button>` : ''}
           </div>
 
           <div class="two-col">
@@ -712,27 +700,24 @@
                 <input type="number" class="input" id="custom-topup" min="10000" step="10000" value="${selectedTopup}" />
               </div>
 
-              <div class="demo-note mb-3">
-                <strong>Chế độ Demo (chưa nối webhook ngân hàng):</strong> Bấm nút bên dưới để mô phỏng giao dịch chuyển khoản thành công và tự động cộng tiền vào ví ngay lập tức.
+              <div class="demo-note">
+                <strong>Kết nối tự động Supabase + Vercel:</strong> Khi bạn gắn webhook SePay / Casso / PayOS vào <code>/api/vietqr-webhook</code>, chuyển khoản đúng nội dung <code>${esc(memo)}</code> sẽ tự động cộng tiền vào ví trên PostgreSQL.
               </div>
-              <button class="btn btn-secondary btn-lg" style="width:100%;" id="simulate-deposit-btn">
-                ✓ Mô phỏng đã chuyển khoản (+${S.formatVND(selectedTopup)})
-              </button>
             </div>
 
             <div class="qr-card">
               <h3 class="mb-2">2. Quét mã VietQR</h3>
               <div class="qr-frame">
-                <img src="${qrUrl}" alt="Mã VietQR mẫu" onerror="this.outerHTML='<div style=&quot;font-size:0.82rem;color:#76605a;padding:12px;&quot;><strong>QR MẪU</strong><br/>Khi nối tài khoản thật sẽ hiện mã VietQR ngân hàng của bạn</div>'" />
+                <img src="${qrUrl}" alt="Mã VietQR" onerror="this.outerHTML='<div style=&quot;font-size:0.82rem;color:#76605a;padding:12px;&quot;><strong>QR MẪU</strong><br/>Cập nhật số tài khoản ngân hàng của bạn trong file js/app.js</div>'" />
               </div>
               <div style="text-align:left; font-size:0.88rem; max-width:340px; margin:0 auto;">
-                <div class="cred-row"><span>Ngân hàng:</span><strong>MB Bank (Mẫu)</strong></div>
+                <div class="cred-row"><span>Ngân hàng:</span><strong>MB Bank (Cấu hình thật)</strong></div>
                 <div class="cred-row"><span>Số tài khoản:</span><strong>0987654321</strong></div>
                 <div class="cred-row"><span>Chủ tài khoản:</span><strong>SHOPACCTGHV</strong></div>
                 <div class="cred-row"><span>Số tiền:</span><strong class="text-primary">${S.formatVND(selectedTopup)}</strong></div>
                 <div class="cred-row">
                   <span>Nội dung CK:</span>
-                  <button class="btn btn-sm btn-soft" id="copy-memo-btn">${esc(memo)} 📋</button>
+                  <button class="btn btn-sm btn-soft" id="copy-memo-btn" style="max-width:210px;overflow:hidden;text-overflow:ellipsis;">${esc(memo)} 📋</button>
                 </div>
               </div>
             </div>
@@ -746,7 +731,7 @@
                   <tr><th>Mã GD</th><th>Loại</th><th>Số tiền</th><th>Nội dung</th><th>Thời gian</th></tr>
                 </thead>
                 <tbody>
-                  ${st.transactions.slice(0, 8).map((tx) => `
+                  ${st.transactions.length ? st.transactions.slice(0, 10).map((tx) => `
                     <tr>
                       <td><strong>${esc(tx.id)}</strong></td>
                       <td>${tx.type === 'DEPOSIT' ? '<span class="badge badge-available">Nạp tiền</span>' : '<span class="badge badge-primary">Mua acc</span>'}</td>
@@ -756,7 +741,7 @@
                       <td>${esc(tx.note)}</td>
                       <td class="text-muted">${esc(tx.createdAt)}</td>
                     </tr>
-                  `).join('')}
+                  `).join('') : `<tr><td colspan="5" class="text-muted" style="text-align:center;">Chưa có giao dịch nào.</td></tr>`}
                 </tbody>
               </table>
             </div>
@@ -765,6 +750,7 @@
       </section>
     `;
 
+    document.getElementById('topup-login-btn')?.addEventListener('click', () => openAuthModal('login'));
     document.querySelectorAll('[data-amt]').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedTopup = Number(btn.getAttribute('data-amt'));
@@ -772,16 +758,10 @@
       });
     });
     document.getElementById('custom-topup').addEventListener('change', (e) => {
-      const val = Math.max(10000, Number(e.target.value) || 10000);
-      selectedTopup = val;
+      selectedTopup = Math.max(10000, Number(e.target.value) || 10000);
       renderTopup();
     });
     document.getElementById('copy-memo-btn').addEventListener('click', () => copyText(memo, 'Đã copy nội dung CK'));
-    document.getElementById('simulate-deposit-btn').addEventListener('click', () => {
-      const res = S.deposit(selectedTopup);
-      showToast(res.message, res.ok ? 'success' : 'error');
-      renderTopup();
-    });
   }
 
   // ---------- View 5: Buyback & Consignment ----------
@@ -893,11 +873,13 @@
       </section>
     `;
 
-    document.getElementById('consign-form').addEventListener('submit', (e) => {
+    document.getElementById('consign-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const item = S.addConsignment(Object.fromEntries(fd.entries()));
-      showToast(`Đã gửi phiếu ${item.id}! Admin sẽ duyệt sớm.`, 'success');
+      const res = await S.addConsignment(Object.fromEntries(fd.entries()));
+      if (!res.ok) return showToast(res.message, 'error');
+      showToast(`Đã gửi phiếu ${res.id} lên hệ thống Supabase!`, 'success');
+      e.target.reset();
       renderConsignment();
     });
   }
@@ -912,15 +894,20 @@
         <div class="container">
           <div class="panel-card mb-3 flex-between">
             <div>
-              <h2>${esc(st.user.name)}</h2>
-              <p class="text-muted" style="margin:4px 0 0;">${esc(st.user.email)}</p>
+              <h2>${esc(st.user.name)} ${st.user.role === 'ADMIN' ? '<span class="badge badge-vip">ADMIN</span>' : ''}</h2>
+              <p class="text-muted" style="margin:4px 0 0;">${st.user.email ? esc(st.user.email) : 'Bạn chưa đăng nhập tài khoản'}</p>
             </div>
             <div class="flex-gap">
-              <div style="text-align:right;">
-                <small class="text-muted" style="display:block;">Số dư ví</small>
-                <strong style="font-size:1.3rem; color:var(--primary);">${S.formatVND(st.user.balance)}</strong>
-              </div>
-              <a href="#/nap-tien" class="btn btn-primary">+ Nạp tiền</a>
+              ${st.user.id ? `
+                <div style="text-align:right;">
+                  <small class="text-muted" style="display:block;">Số dư ví</small>
+                  <strong style="font-size:1.3rem; color:var(--primary);">${S.formatVND(st.user.balance)}</strong>
+                </div>
+                <a href="#/nap-tien" class="btn btn-primary">+ Nạp tiền</a>
+                <button class="btn btn-outline" id="logout-btn">Đăng xuất</button>
+              ` : `
+                <button class="btn btn-primary" id="login-open-btn">Đăng nhập / Đăng ký</button>
+              `}
             </div>
           </div>
 
@@ -1001,6 +988,12 @@
       </section>
     `;
 
+    document.getElementById('login-open-btn')?.addEventListener('click', () => openAuthModal('login'));
+    document.getElementById('logout-btn')?.addEventListener('click', async () => {
+      await S.signOut();
+      showToast('Đã đăng xuất.');
+      renderProfile();
+    });
     document.querySelectorAll('[data-ptab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         profileTab = btn.getAttribute('data-ptab');
@@ -1144,23 +1137,23 @@
       });
     });
     document.querySelectorAll('[data-del-acc]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        S.deleteAccount(btn.getAttribute('data-del-acc'));
-        showToast('Đã xóa tài khoản khỏi kho.', 'success');
+      btn.addEventListener('click', async () => {
+        const res = await S.deleteAccount(btn.getAttribute('data-del-acc'));
+        showToast(res.ok ? 'Đã xóa tài khoản khỏi Supabase.' : res.message, res.ok ? 'success' : 'error');
         renderAdmin();
       });
     });
     document.querySelectorAll('[data-pub-consign]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const created = S.publishFromConsignment(btn.getAttribute('data-pub-consign'));
-        if (created) showToast(`Đã đăng bán thành công với mã ${created.code}!`, 'success');
+      btn.addEventListener('click', async () => {
+        const res = await S.publishFromConsignment(btn.getAttribute('data-pub-consign'));
+        showToast(res.ok ? `Đã đăng bán thành công với mã ${res.code}!` : res.message, res.ok ? 'success' : 'error');
         renderAdmin();
       });
     });
     document.querySelectorAll('[data-rej-consign]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        S.updateConsignmentStatus(btn.getAttribute('data-rej-consign'), 'REJECTED', 'Không đạt tiêu chí liên kết sạch.');
-        showToast('Đã từ chối phiếu.', 'info');
+      btn.addEventListener('click', async () => {
+        const res = await S.updateConsignmentStatus(btn.getAttribute('data-rej-consign'), 'REJECTED', 'Không đạt tiêu chí liên kết sạch.');
+        showToast(res.ok ? 'Đã từ chối phiếu.' : res.message, res.ok ? 'info' : 'error');
         renderAdmin();
       });
     });
@@ -1243,13 +1236,14 @@
       </form>
     `, true);
 
-    document.getElementById('admin-acc-form').addEventListener('submit', (e) => {
+    document.getElementById('admin-acc-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const data = Object.fromEntries(new FormData(e.target).entries());
       if (isEdit) data.id = acc.id;
-      S.saveAccount(data);
+      const res = await S.saveAccount(data);
+      if (!res.ok) return showToast(res.message, 'error');
       closeModal();
-      showToast(isEdit ? 'Đã cập nhật tài khoản.' : 'Đã đăng tài khoản mới lên kệ!', 'success');
+      showToast(isEdit ? 'Đã cập nhật tài khoản trên Supabase.' : 'Đã đăng tài khoản mới lên Supabase!', 'success');
       renderAdmin();
     });
   }
@@ -1329,18 +1323,69 @@
     return renderHome();
   }
 
+  // ---------- Auth Modal (Supabase Auth) ----------
+  function openAuthModal(mode = 'login') {
+    const isLogin = mode === 'login';
+    openModal(`
+      <div class="modal-head">
+        <h3>${isLogin ? 'Đăng nhập shopacctghv' : 'Đăng ký tài khoản mới'}</h3>
+        <button class="icon-btn" onclick="document.getElementById('modal-backdrop').classList.remove('open')">✕</button>
+      </div>
+      <form id="auth-form">
+        ${!isLogin ? `
+          <div class="field mb-2">
+            <label>Tên hiển thị</label>
+            <input class="input" name="fullName" placeholder="VD: Ngọc Anh" required />
+          </div>
+        ` : ''}
+        <div class="field mb-2">
+          <label>Email</label>
+          <input type="email" class="input" name="email" placeholder="ban@example.com" required />
+        </div>
+        <div class="field mb-3">
+          <label>Mật khẩu</label>
+          <input type="password" class="input" name="password" minlength="6" placeholder="Ít nhất 6 ký tự" required />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">
+          ${isLogin ? 'Đăng nhập' : 'Tạo tài khoản'}
+        </button>
+      </form>
+      <div class="mt-3" style="text-align:center; font-size:0.86rem;">
+        ${isLogin
+          ? 'Chưa có tài khoản? <a href="javascript:void(0)" id="switch-auth" class="text-primary"><strong>Đăng ký ngay</strong></a>'
+          : 'Đã có tài khoản? <a href="javascript:void(0)" id="switch-auth" class="text-primary"><strong>Đăng nhập</strong></a>'}
+      </div>
+    `);
+    document.getElementById('switch-auth').addEventListener('click', () => openAuthModal(isLogin ? 'signup' : 'login'));
+    document.getElementById('auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const res = isLogin
+        ? await S.signIn(fd.get('email'), fd.get('password'))
+        : await S.signUp(fd.get('email'), fd.get('password'), fd.get('fullName'));
+      showToast(res.message, res.ok ? 'success' : 'error');
+      if (res.ok) {
+        closeModal();
+        render();
+      }
+    });
+  }
+
   // Global bindings
   document.getElementById('header-wallet-btn').addEventListener('click', () => navigate('#/nap-tien'));
   document.getElementById('mobile-menu-btn').addEventListener('click', () => {
     document.getElementById('mobile-nav').classList.toggle('open');
   });
-  document.getElementById('footer-reset-demo').addEventListener('click', () => {
-    S.resetDemo();
-    showToast('Đã khôi phục dữ liệu demo mặc định.', 'success');
+  document.getElementById('footer-reset-demo')?.addEventListener('click', async () => {
+    await S.refresh();
+    showToast('Đã đồng bộ lại dữ liệu từ Supabase.', 'success');
     render();
   });
 
-  S.subscribe(() => updateHeader());
+  S.subscribe(() => {
+    updateHeader();
+  });
   window.addEventListener('hashchange', render);
   render();
+  S.init().then(() => render());
 })();
