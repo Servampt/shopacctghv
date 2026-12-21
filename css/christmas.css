@@ -1,0 +1,301 @@
+/* =========================================================
+   shopacctghv — Cozy Winter Botanical / Boutique Noel Theme
+   Active when body.theme-christmas is present.
+   WCAG AA >= 4.5:1 • Subtle Luxury • 60fps Zero CLS
+   ========================================================= */
+
+body.theme-christmas {
+  --bg: #fdfaf6;
+  --bg-soft: #f6f1ea;
+  --bg-mist: #edf4f0;
+  --surface: #ffffff;
+  --surface-tint: #fbf6ef;
+  --border: #e7ddd2;
+  --border-strong: #d9cbb8;
+
+  --text: #261e1c;
+  --text-muted: #584a45;
+  --text-light: #6e5f59;
+
+  /* Cranberry Berry (AA >= 6.4:1 on white) */
+  --primary: #a82838;
+  --primary-hover: #8a1e2c;
+  --primary-soft: #fae8ea;
+
+  /* Pine Emerald (AA >= 8.9:1 on white) */
+  --secondary: #1f4f3c;
+  --secondary-hover: #163a2c;
+  --secondary-soft: #e5f0ea;
+
+  /* Champagne Gold (AA >= 5.3:1 on --accent-soft) */
+  --accent: #c99535;
+  --accent-text: #75500d;
+  --accent-soft: #faf1de;
+
+  background-image:
+    radial-gradient(ellipse 80% 420px at 50% -60px, rgba(237, 244, 240, 0.9), transparent 72%),
+    radial-gradient(circle at 92% 18%, rgba(250, 232, 234, 0.45), transparent 28%);
+  background-repeat: no-repeat;
+}
+
+/* Announcement bar */
+.xmas-announce {
+  display: none;
+  background: linear-gradient(90deg, #1f4f3c 0%, #2a5d48 52%, #8a1e2c 100%);
+  color: #fdfaf6;
+  font-size: 0.82rem;
+  border-bottom: 1px solid rgba(201, 149, 53, 0.4);
+  position: relative;
+  z-index: 105;
+}
+body.theme-christmas .xmas-announce {
+  display: block;
+}
+.xmas-announce-inner {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  text-align: center;
+  flex-wrap: wrap;
+  position: relative;
+  padding-right: 36px;
+}
+.xmas-announce-link {
+  color: #f9e3a8;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.xmas-announce-link:hover { color: #ffffff; }
+.xmas-announce-close {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: rgba(253, 250, 246, 0.85);
+  font-size: 1.25rem;
+  line-height: 1;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+  border-radius: 50%;
+  transition: background-color 0.16s var(--ease);
+}
+.xmas-announce-close:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+
+/* Fairy lights garland under header (pointer-events: none, zero CLS) */
+.xmas-garland {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -14px;
+  height: 18px;
+  pointer-events: none;
+  z-index: 2;
+  overflow: hidden;
+}
+body.theme-christmas .xmas-garland {
+  display: block;
+}
+.xmas-garland svg {
+  width: 100%;
+  height: 18px;
+  display: block;
+}
+@keyframes xmasGlow {
+  0%, 100% { opacity: 0.96; }
+  50% { opacity: 0.45; }
+}
+.xmas-bulb.b1 { animation: xmasGlow 3.2s ease-in-out infinite; }
+.xmas-bulb.b2 { animation: xmasGlow 3.8s ease-in-out 0.9s infinite; }
+.xmas-bulb.b3 { animation: xmasGlow 4.2s ease-in-out 1.7s infinite; }
+
+/* Holly berry mark on logo */
+.brand-mark { position: relative; }
+.xmas-holly {
+  display: none;
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  pointer-events: none;
+}
+body.theme-christmas .xmas-holly {
+  display: block;
+}
+body.theme-christmas .brand-mark {
+  background: linear-gradient(135deg, #2b664f, #1f4f3c);
+  box-shadow: 0 4px 12px rgba(31, 79, 60, 0.28);
+}
+
+/* Snowfall canvas */
+.xmas-snow-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 50;
+}
+
+/* Festive Hero Card */
+body.theme-christmas .hero-card {
+  position: relative;
+  border-color: #e8d8b7;
+  background:
+    radial-gradient(circle at 86% 14%, rgba(255, 255, 255, 0.92), transparent 16%),
+    radial-gradient(circle at 74% 8%, rgba(201, 149, 53, 0.12), transparent 22%),
+    radial-gradient(circle at 12% 88%, rgba(168, 40, 56, 0.06), transparent 28%),
+    linear-gradient(135deg, #edf4f0 0%, #fdfaf6 54%, #faf0f1 100%);
+  box-shadow: 0 2px 6px rgba(31, 79, 60, 0.05), 0 18px 40px rgba(31, 79, 60, 0.07);
+}
+body.theme-christmas .hero-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 140px;
+  height: 140px;
+  pointer-events: none;
+  opacity: 0.9;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 140' fill='none'%3E%3Cpath d='M140 0 Q100 18 76 58' stroke='%231f4f3c' stroke-width='2.2' opacity='0.35'/%3E%3Cpath d='M140 24 Q108 32 92 66' stroke='%231f4f3c' stroke-width='1.8' opacity='0.28'/%3E%3Ccircle cx='106' cy='26' r='8' fill='%23c99535' opacity='0.82'/%3E%3Ccircle cx='106' cy='26' r='3' fill='%23fff6db' opacity='0.75'/%3E%3Ccircle cx='88' cy='46' r='6.5' fill='%23a82838' opacity='0.82'/%3E%3Ccircle cx='122' cy='48' r='5' fill='%23c99535' opacity='0.65'/%3E%3Cpath d='M52 16 L54 22 L60 24 L54 26 L52 32 L50 26 L44 24 L50 22Z' fill='%23c99535' opacity='0.55'/%3E%3C/svg%3E") no-repeat top right / contain;
+}
+body.theme-christmas .hero-eyebrow {
+  border-color: #e8d8b7;
+  color: #1f4f3c;
+  background: rgba(255, 255, 255, 0.92);
+}
+body.theme-christmas .hero-media {
+  border-color: #fffdf9;
+  box-shadow: 0 14px 34px rgba(31, 79, 60, 0.14);
+}
+
+/* Festive Card Accents (subtle gold/cranberry border, never blocks image) */
+body.theme-christmas .acc-card.is-flash {
+  border-color: #dfb9b9;
+  box-shadow: 0 2px 6px rgba(168, 40, 56, 0.08), 0 10px 24px rgba(168, 40, 56, 0.08);
+}
+body.theme-christmas .acc-card.is-featured {
+  border-color: #e6d4ae;
+}
+body.theme-christmas .acc-card:hover {
+  border-color: #c99535;
+}
+
+/* Mini Playground Hub Cards (Noel strip on Home) */
+.noel-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.noel-hub-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s var(--ease), border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.noel-hub-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
+}
+.noel-hub-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  border: 1px solid #e8d8b7;
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  flex-shrink: 0;
+}
+body.theme-christmas .noel-hub-card.pine {
+  background: linear-gradient(135deg, #edf4f0, #ffffff);
+  border-color: #cfe0d6;
+}
+body.theme-christmas .noel-hub-card.berry {
+  background: linear-gradient(135deg, #fae8ea, #ffffff);
+  border-color: #edd0d4;
+}
+body.theme-christmas .noel-hub-card.gold {
+  background: linear-gradient(135deg, #faf1de, #ffffff);
+  border-color: #e8d8b7;
+}
+.noel-hub-card strong { display: block; font-size: 0.98rem; color: var(--text); }
+.noel-hub-card small { color: var(--text-muted); font-size: 0.82rem; }
+
+/* Advent Calendar Check-in polish */
+body.theme-christmas .checkin-day {
+  border-color: #e8d8b7;
+  background: #fffdf9;
+}
+body.theme-christmas .checkin-day.done {
+  background: #e5f0ea;
+  border-color: #1f4f3c;
+}
+body.theme-christmas .checkin-day.today {
+  background: linear-gradient(160deg, #fae8ea, #faf1de);
+  border-color: #a82838;
+  box-shadow: 0 0 0 3px rgba(168, 40, 56, 0.12);
+}
+
+/* Consign banner Noel tint */
+body.theme-christmas .consign-banner {
+  border-color: #e8d8b7;
+  background: linear-gradient(120deg, #edf4f0 0%, #fdfaf6 55%, #fae8ea 100%);
+}
+
+/* Footer theme toggles */
+.footer-theme-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.xmas-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s var(--ease), color 0.16s var(--ease), background-color 0.16s var(--ease);
+}
+.xmas-toggle-pill.active {
+  border-color: var(--secondary);
+  background: var(--secondary-soft);
+  color: var(--secondary);
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .xmas-bulb { animation: none !important; }
+  .xmas-snow-canvas { display: none !important; }
+}
+
+@media (max-width: 900px) {
+  .noel-hub-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .xmas-announce { font-size: 0.75rem; }
+  .xmas-announce-inner { justify-content: flex-start; text-align: left; }
+}

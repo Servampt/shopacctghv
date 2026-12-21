@@ -33,13 +33,14 @@
   const mobileMenuBtn = document.getElementById('mobile-menu-btn');
 
   // Local view states
-  let catalogFilter = { q: '', cat: '', server: '', priceRange: '', bind: '', sort: 'newest' };
+  let catalogFilter = { q: '', cat: '', server: '', priceRange: '', bind: '', sort: 'newest', quick: '' };
   let adminFilter = { q: '', status: '', orderQ: '' };
   let profileTab = 'orders';
   let adminTab = 'accounts';
   let selectedTopup = 200000;
   let activeGalleryIdx = 0;
   let topupPollTimer = null;
+  let detailFlashTimer = null;
   let isComposing = false;
   let searchDebounce = null;
   let lastRoutePath = '';
@@ -184,6 +185,33 @@
     }
   }
 
+  function stopDetailFlashTimer() {
+    if (detailFlashTimer) {
+      clearInterval(detailFlashTimer);
+      detailFlashTimer = null;
+    }
+  }
+
+  function formatCountdown(endsAt) {
+    const ms = new Date(endsAt).getTime() - Date.now();
+    if (!Number.isFinite(ms) || ms <= 0) return 'Đã hết hạn';
+    const sec = Math.floor(ms / 1000);
+    const d = Math.floor(sec / 86400);
+    const h = Math.floor((sec % 86400) / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    return d > 0 ? `${d}d ${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
+  }
+
+  function toDatetimeLocalVal(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
   function startTopupPolling() {
     stopTopupPolling();
     const st = S.getState();
@@ -324,6 +352,7 @@
     });
 
     window.TGHVContact?.renderFooterLinks?.();
+    window.TGHVContact?.renderFloatingWidgetMenu?.();
     window.TGHVShopExtras?.renderCompareBar?.(S, openModal);
   }
 
@@ -347,6 +376,7 @@
     if (catalogFilter.server) p.set('server', catalogFilter.server);
     if (catalogFilter.bind) p.set('bind', catalogFilter.bind);
     if (catalogFilter.priceRange) p.set('price', catalogFilter.priceRange);
+    if (catalogFilter.quick) p.set('quick', catalogFilter.quick);
     if (catalogFilter.sort && catalogFilter.sort !== 'newest') p.set('sort', catalogFilter.sort);
     const qs = p.toString();
     return qs ? `#/tai-khoan?${qs}` : '#/tai-khoan';
@@ -360,14 +390,21 @@
   function renderAccountCard(acc) {
     const st = S.getState();
     const isFav = st.favorites.includes(acc.id);
+    const inCart = (st.cart || []).includes(acc.id);
+    const inCmp = (st.compare || []).includes(acc.id);
     const cover = acc.images?.[0] || 'assets/hero-garden.svg';
+    const effPrice = acc.effectivePrice || acc.price;
+    const strikePrice = acc.isFlashSale ? acc.price : acc.originalPrice;
+    const salePct = acc.isFlashSale && acc.price > 0 ? Math.max(1, Math.round((1 - effPrice / acc.price) * 100)) : 0;
+    const cardCls = `acc-card${acc.isFlashSale ? ' is-flash' : ''}${acc.featured ? ' is-featured' : ''}`;
     return `
-      <article class="acc-card">
+      <article class="${cardCls}">
         <div class="acc-thumb" data-open-acc="${esc(acc.id)}">
-          <img src="${esc(cover)}" alt="${esc(acc.title)}" loading="lazy" width="400" height="300" />
+          <img src="${esc(cover)}" alt="${esc(acc.title)}" loading="lazy" decoding="async" width="400" height="300" />
           <div class="acc-thumb-overlay">
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
               ${statusBadge(acc.status)}
+              ${acc.isFlashSale ? `<span class="badge badge-danger">-${salePct}%</span>` : ''}
               ${acc.vipLevel >= 6 ? `<span class="badge badge-vip">VIP ${acc.vipLevel}</span>` : ''}
             </div>
             <button class="fav-btn ${isFav ? 'active' : ''}" type="button" data-fav="${esc(acc.id)}" aria-label="${isFav ? 'Bỏ yêu thích' : 'Thêm yêu thích'}">
@@ -386,15 +423,15 @@
           </div>
           <div class="acc-footer">
             <div class="price-block">
-              <span class="price-now">${S.formatVND(acc.effectivePrice || acc.price)}</span>
-              ${acc.originalPrice > (acc.effectivePrice || acc.price) ? `<span class="price-old">${S.formatVND(acc.originalPrice)}</span>` : ''}
+              <span class="price-now">${S.formatVND(effPrice)}</span>
+              ${strikePrice > effPrice ? `<span class="price-old">${S.formatVND(strikePrice)}</span>` : ''}
             </div>
-            <div class="flex-gap" style="gap:5px;flex-wrap:nowrap;">
+            <div class="acc-card-actions">
               ${acc.status === 'AVAILABLE' ? `
-                <button type="button" class="btn btn-sm btn-outline" data-add-cart="${esc(acc.id)}" title="Thêm vào giỏ" aria-label="Thêm vào giỏ">🛒</button>
-                <button type="button" class="btn btn-sm btn-outline" data-cmp-acc="${esc(acc.id)}" title="So sánh" aria-label="So sánh">⇄</button>
+                <button type="button" class="btn btn-sm btn-outline btn-icon-sq ${inCart ? 'active' : ''}" data-add-cart="${esc(acc.id)}" title="${inCart ? 'Bỏ khỏi giỏ' : 'Thêm vào giỏ'}" aria-label="${inCart ? 'Bỏ khỏi giỏ' : 'Thêm vào giỏ'}">🛒</button>
+                <button type="button" class="btn btn-sm btn-outline btn-icon-sq ${inCmp ? 'active' : ''}" data-cmp-acc="${esc(acc.id)}" title="${inCmp ? 'Bỏ so sánh' : 'So sánh'}" aria-label="${inCmp ? 'Bỏ so sánh' : 'So sánh'}">⇄</button>
               ` : ''}
-              <a href="#/tai-khoan/${esc(acc.id)}" class="btn btn-sm ${acc.status === 'AVAILABLE' ? 'btn-primary' : 'btn-outline'}">
+              <a href="#/tai-khoan/${esc(acc.id)}" class="btn btn-sm btn-view-main ${acc.status === 'AVAILABLE' ? 'btn-primary' : 'btn-outline'}">
                 ${acc.status === 'AVAILABLE' ? 'Xem' : 'Chi tiết'}
               </a>
             </div>
@@ -407,6 +444,7 @@
   // ---------- View 1: Home ----------
   function renderHome() {
     const st = S.getState();
+    const isXmas = document.body.classList.contains('theme-christmas');
     const availableAccounts = st.accounts.filter((a) => a.status === 'AVAILABLE');
     const availableCount = availableAccounts.length;
     const soldCount = st.accounts.filter((a) => a.status === 'SOLD').length;
@@ -415,6 +453,16 @@
       .slice(0, 4);
     const heroAcc = featured[0] || st.accounts[0] || null;
     const firstCoupon = st.coupons[0]?.code || 'HOAVIEN10';
+    const hasRealReviews = Array.isArray(st.reviews) && st.reviews.length > 0;
+    const reviewItems = hasRealReviews
+      ? st.reviews.slice(0, 6).map((r) => ({
+          rating: Math.max(1, Math.min(5, Number(r.rating) || 5)),
+          content: r.content,
+          customerName: r.display_name || 'Khách hàng',
+          tag: 'Đánh giá xác thực',
+          date: r.created_at ? new Date(r.created_at).toLocaleDateString('vi-VN') : ''
+        }))
+      : SEED.feedbacks;
 
     appEl.innerHTML = `
       <section class="hero">
@@ -422,7 +470,7 @@
           ${renderErrorBanner()}
           <div class="hero-card">
             <div>
-              <span class="hero-eyebrow">Giao dịch tự động 24/7</span>
+              <span class="hero-eyebrow">${isXmas ? '🎄 Giáng Sinh An Lành • Giao dịch tự động 24/7' : 'Giao dịch tự động 24/7'}</span>
               <h1>Săn acc <span>Thế Giới Hoa Viên</span> đẹp, an toàn &amp; nhận ngay</h1>
               <p>
                 Chuyên tài khoản VIP, tủ đồ trang phục hoa hiếm, trắng thông tin tại <strong>shopacctghv</strong>.
@@ -439,7 +487,7 @@
               </div>
             </div>
             <div class="hero-media">
-              <img src="assets/hero-garden.svg" alt="Khu vườn Thế Giới Hoa Viên" width="800" height="600" />
+              <img src="assets/hero-garden.svg" alt="Khu vườn Thế Giới Hoa Viên" decoding="async" width="800" height="600" />
               ${heroAcc ? `
                 <div class="hero-float-card">
                   <div>
@@ -450,6 +498,30 @@
                 </div>
               ` : ''}
             </div>
+          </div>
+
+          <div class="noel-hub-grid">
+            <a href="#/san-deal" class="noel-hub-card">
+              <div class="noel-hub-icon">🎁</div>
+              <div>
+                <strong>${isXmas ? 'Túi mù & Deal Hoa Tuyết' : 'Túi mù & Deal Giờ Vàng'}</strong>
+                <small>Săn Flash Sale thật &amp; mở hộp acc ngẫu nhiên</small>
+              </div>
+            </a>
+            <a href="#/vong-quay" class="noel-hub-card">
+              <div class="noel-hub-icon">🎡</div>
+              <div>
+                <strong>${isXmas ? 'Vòng Quay Noel' : 'Vòng Quay May Mắn'}</strong>
+                <small>Nhận Hoa Xu, voucher, vé quay &amp; acc thưởng</small>
+              </div>
+            </a>
+            <a href="#/diem-danh" class="noel-hub-card">
+              <div class="noel-hub-icon">${isXmas ? '🎄' : '🌱'}</div>
+              <div>
+                <strong>${isXmas ? 'Mở Quà Điểm Danh 7 Ngày' : 'Tưới Cây Điểm Danh 7 Ngày'}</strong>
+                <small>Tích chuỗi nhận Hoa Xu &amp; đổi voucher mỗi ngày</small>
+              </div>
+            </a>
           </div>
 
           <div class="stats-grid">
@@ -573,17 +645,17 @@
         <div class="container">
           <div class="section-head">
             <div>
-              <h2>Khách hàng nói gì về shopacctghv</h2>
+              <h2>${hasRealReviews ? 'Đánh giá xác thực từ khách đã mua' : 'Khách hàng nói gì về shopacctghv'}</h2>
             </div>
           </div>
           <div class="feedback-grid">
-            ${SEED.feedbacks.map((f) => `
+            ${reviewItems.map((f) => `
               <div class="feedback-card">
                 <div class="stars" aria-label="${f.rating} sao">${'★'.repeat(f.rating)}</div>
                 <p>“${esc(f.content)}”</p>
                 <div class="feedback-author">
                   <strong>${esc(f.customerName)}</strong>
-                  <span>${esc(f.tag)} • ${esc(f.date)}</span>
+                  <span>${esc(f.tag)}${f.date ? ` • ${esc(f.date)}` : ''}</span>
                 </div>
               </div>
             `).join('')}
@@ -639,14 +711,22 @@
         if (catalogFilter.cat && a.categoryId !== catalogFilter.cat) return false;
         if (catalogFilter.server && a.server !== catalogFilter.server) return false;
         if (catalogFilter.bind && a.bindType !== catalogFilter.bind) return false;
-        if (catalogFilter.priceRange === 'under300' && a.price >= 300000) return false;
-        if (catalogFilter.priceRange === '300to800' && (a.price < 300000 || a.price > 800000)) return false;
-        if (catalogFilter.priceRange === 'over800' && a.price <= 800000) return false;
+        if (catalogFilter.quick === 'flash' && !a.isFlashSale) return false;
+        if (catalogFilter.quick === 'consigned' && !a.isConsigned) return false;
+        if (catalogFilter.quick === 'offer' && !a.allowOffer) return false;
+        if (catalogFilter.quick === 'clean' && a.bindType !== 'Trắng thông tin') return false;
+        if (catalogFilter.quick === 'vip' && a.vipLevel < 6) return false;
+        const p = a.effectivePrice || a.price;
+        if (catalogFilter.priceRange === 'under300' && p >= 300000) return false;
+        if (catalogFilter.priceRange === '300to800' && (p < 300000 || p > 800000)) return false;
+        if (catalogFilter.priceRange === 'over800' && p <= 800000) return false;
         return true;
       })
       .sort((a, b) => {
-        if (catalogFilter.sort === 'price_asc') return a.price - b.price;
-        if (catalogFilter.sort === 'price_desc') return b.price - a.price;
+        const pa = a.effectivePrice || a.price;
+        const pb = b.effectivePrice || b.price;
+        if (catalogFilter.sort === 'price_asc') return pa - pb;
+        if (catalogFilter.sort === 'price_desc') return pb - pa;
         if (catalogFilter.sort === 'vip_desc') return b.vipLevel - a.vipLevel;
         // newest: ưu tiên còn hàng, sau đó theo created_at mới nhất
         const availDiff = (a.status === 'AVAILABLE' ? 0 : 1) - (b.status === 'AVAILABLE' ? 0 : 1);
@@ -682,6 +762,7 @@
   }
 
   function renderCatalog(params) {
+    const st = S.getState();
     // Đồng bộ filter từ URL hash (reset khi không có query param)
     catalogFilter = {
       q: params.get('q') || '',
@@ -689,10 +770,23 @@
       server: params.get('server') || '',
       bind: params.get('bind') || '',
       priceRange: params.get('price') || '',
+      quick: params.get('quick') || '',
       sort: params.get('sort') || 'newest'
     };
 
     const bindOptions = ['Trắng thông tin', 'Full Gmail phụ', 'Facebook clone'];
+    const quickChips = [
+      { id: '', label: 'Tất cả' },
+      { id: 'flash', label: '🔥 Flash Sale' },
+      { id: 'consigned', label: '🤝 Acc Ký Gửi' },
+      { id: 'offer', label: '💬 Có Thể Trả Giá' },
+      { id: 'clean', label: '🛡 Trắng TT' },
+      { id: 'vip', label: '👑 VIP Cao' }
+    ];
+    const recentAccounts = (st.recent || [])
+      .map((id) => st.accounts.find((a) => a.id === id))
+      .filter(Boolean)
+      .slice(0, 8);
 
     appEl.innerHTML = `
       <section class="section">
@@ -704,6 +798,12 @@
               <p id="catalog-count">Đang tải danh sách tài khoản...</p>
             </div>
             <button class="btn btn-outline btn-sm" type="button" id="reset-filter-btn">Đặt lại bộ lọc</button>
+          </div>
+
+          <div class="chip-row mb-2">
+            ${quickChips.map((ch) => `
+              <button type="button" class="filter-chip ${catalogFilter.quick === ch.id ? 'active' : ''}" data-quick="${esc(ch.id)}">${esc(ch.label)}</button>
+            `).join('')}
           </div>
 
           <div class="filter-panel">
@@ -755,6 +855,23 @@
           </div>
 
           <div id="catalog-grid-wrap"></div>
+
+          ${recentAccounts.length ? `
+            <div class="recent-strip mt-4">
+              <h3 class="mb-2" style="font-size:1.05rem;">Đã xem gần đây (${recentAccounts.length})</h3>
+              <div class="recent-scroll">
+                ${recentAccounts.map((ra) => `
+                  <a href="#/tai-khoan/${esc(ra.id)}" class="recent-mini">
+                    <img src="${esc(ra.images?.[0] || 'assets/hero-garden.svg')}" alt="${esc(ra.code)}" loading="lazy" decoding="async" />
+                    <div>
+                      <strong>${esc(ra.code)}</strong>
+                      <small class="tabular">${S.formatVND(ra.effectivePrice || ra.price)}</small>
+                    </div>
+                  </a>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
         </div>
       </section>
     `;
@@ -797,8 +914,17 @@
     bindSelect('f-price', 'priceRange');
     bindSelect('f-sort', 'sort');
 
+    appEl.querySelectorAll('[data-quick]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        catalogFilter.quick = chip.getAttribute('data-quick') || '';
+        appEl.querySelectorAll('[data-quick]').forEach((c) => c.classList.toggle('active', c === chip));
+        syncUrlQuietly();
+        updateCatalogResultsOnly();
+      });
+    });
+
     document.getElementById('reset-filter-btn').addEventListener('click', () => {
-      catalogFilter = { q: '', cat: '', server: '', priceRange: '', bind: '', sort: 'newest' };
+      catalogFilter = { q: '', cat: '', server: '', priceRange: '', bind: '', quick: '', sort: 'newest' };
       history.replaceState(null, '', '#/tai-khoan');
       document.getElementById('f-q').value = '';
       document.getElementById('f-cat').value = '';
@@ -806,12 +932,14 @@
       document.getElementById('f-bind').value = '';
       document.getElementById('f-price').value = '';
       document.getElementById('f-sort').value = 'newest';
+      appEl.querySelectorAll('[data-quick]').forEach((c) => c.classList.toggle('active', c.getAttribute('data-quick') === ''));
       updateCatalogResultsOnly();
     });
   }
 
   // ---------- View 3: Account Detail (local gallery/fav updates) ----------
   function renderDetail(accId) {
+    stopDetailFlashTimer();
     const st = S.getState();
     if (st.loading) {
       appEl.innerHTML = `<section class="section"><div class="container">${renderSkeletonGrid(2)}</div></section>`;
@@ -827,6 +955,11 @@
     const images = acc.images?.length ? acc.images : ['assets/hero-garden.svg'];
     if (activeGalleryIdx >= images.length) activeGalleryIdx = 0;
     const isFav = st.favorites.includes(acc.id);
+    const inCart = (st.cart || []).includes(acc.id);
+    const inCmp = (st.compare || []).includes(acc.id);
+    const effPrice = acc.effectivePrice || acc.price;
+    const strikePrice = acc.isFlashSale ? acc.price : acc.originalPrice;
+    const salePct = acc.isFlashSale && acc.price > 0 ? Math.max(1, Math.round((1 - effPrice / acc.price) * 100)) : 0;
     const related = st.accounts.filter((a) => a.id !== acc.id && a.status === 'AVAILABLE').slice(0, 4);
     const couponHints = st.coupons.map((c) => `<code>${esc(c.code)}</code>`).join(', ');
 
@@ -841,12 +974,12 @@
           <div class="detail-layout">
             <div>
               <div class="gallery-main" id="gallery-main">
-                <img id="gallery-main-img" src="${esc(images[activeGalleryIdx])}" alt="${esc(acc.title)}" width="800" height="600" />
+                <img id="gallery-main-img" src="${esc(images[activeGalleryIdx])}" alt="${esc(acc.title)}" decoding="async" width="800" height="600" />
               </div>
               <div class="gallery-thumbs">
                 ${images.map((img, i) => `
                   <button type="button" class="gallery-thumb ${i === activeGalleryIdx ? 'active' : ''}" data-thumb="${i}" aria-label="Xem ảnh ${i + 1}">
-                    <img src="${esc(img)}" alt="Ảnh ${i + 1}" loading="lazy" />
+                    <img src="${esc(img)}" alt="Ảnh ${i + 1}" loading="lazy" decoding="async" />
                   </button>
                 `).join('')}
               </div>
@@ -865,6 +998,7 @@
                 <div class="flex-gap">
                   <span class="badge badge-primary">${esc(acc.code)}</span>
                   ${statusBadge(acc.status)}
+                  ${acc.isConsigned ? `<span class="badge badge-reserved">Ký gửi</span>` : ''}
                   ${acc.vipLevel >= 6 ? `<span class="badge badge-vip">VIP ${acc.vipLevel}</span>` : ''}
                 </div>
                 <button class="icon-btn" type="button" id="detail-fav-btn" aria-label="${isFav ? 'Bỏ yêu thích' : 'Thêm yêu thích'}">${isFav ? '♥' : '♡'}</button>
@@ -872,11 +1006,19 @@
 
               <h1 style="font-size:1.45rem; line-height:1.3;">${esc(acc.title)}</h1>
 
+              ${acc.isFlashSale ? `
+                <div class="detail-flash-bar mt-2">
+                  <span>🔥 <strong>Flash Sale</strong> — giảm ${salePct}%</span>
+                  ${acc.flashSaleEndsAt ? `<strong class="tabular" id="detail-flash-cd">${formatCountdown(acc.flashSaleEndsAt)}</strong>` : ''}
+                </div>
+              ` : ''}
+
               <div class="mt-3" style="padding:14px 16px; background:var(--primary-soft); border-radius:14px;">
-                <span class="tabular" style="font-size:1.6rem; font-weight:800; color:var(--primary);">${S.formatVND(acc.price)}</span>
-                ${acc.originalPrice > acc.price
-                  ? `<span class="tabular" style="margin-left:10px; color:var(--text-light); text-decoration:line-through;">${S.formatVND(acc.originalPrice)}</span>`
+                <span class="tabular" style="font-size:1.6rem; font-weight:800; color:var(--primary);">${S.formatVND(effPrice)}</span>
+                ${strikePrice > effPrice
+                  ? `<span class="tabular" style="margin-left:10px; color:var(--text-light); text-decoration:line-through;">${S.formatVND(strikePrice)}</span>`
                   : ''}
+                ${salePct > 0 ? `<span class="badge badge-danger" style="margin-left:8px;vertical-align:middle;">-${salePct}%</span>` : ''}
               </div>
 
               <div class="spec-table">
@@ -903,13 +1045,32 @@
                 </div>
 
                 <button class="btn btn-primary btn-lg" type="button" style="width:100%;" id="buy-now-btn">
-                  Mua ngay tự động • <span id="buy-final-price" class="tabular">${S.formatVND(acc.price)}</span>
+                  Mua ngay tự động • <span id="buy-final-price" class="tabular">${S.formatVND(effPrice)}</span>
                 </button>
+                <div class="flex-gap mt-2">
+                  <button class="btn btn-outline" style="flex:1;" type="button" data-detail-cart="${esc(acc.id)}">${inCart ? '✓ Đã trong giỏ' : '🛒 Thêm vào giỏ'}</button>
+                  <button class="btn btn-outline" style="flex:1;" type="button" data-detail-cmp="${esc(acc.id)}">${inCmp ? '✓ Đang so sánh' : '⇄ So sánh'}</button>
+                </div>
+                ${st.v2Ready ? `
+                  <button class="btn btn-secondary mt-2" type="button" style="width:100%;" id="reserve-vietqr-btn">
+                    🏦 Giữ chỗ VietQR trực tiếp (15 phút)
+                  </button>
+                ` : ''}
                 <a href="#/nap-tien" class="btn btn-outline mt-2" style="width:100%;">
                   Số dư ví hiện tại: <span class="tabular">${st.user.id ? S.formatVND(st.user.balance) : 'Chưa đăng nhập'}</span> (+ Nạp thêm)
                 </a>
+                ${st.v2Ready && acc.allowOffer ? `
+                  <div class="panel-card mt-3" style="padding:14px;background:var(--surface-tint);">
+                    <strong style="font-size:0.9rem;">💬 Trả giá / Thương lượng</strong>
+                    <form id="offer-form" class="mt-2" style="display:flex;flex-direction:column;gap:8px;">
+                      <input type="number" class="input tabular" id="offer-price" min="${acc.minOfferPrice || 10000}" step="10000" placeholder="Giá đề xuất${acc.minOfferPrice ? ` (tối thiểu ${S.formatVND(acc.minOfferPrice)})` : ''}" required />
+                      <input class="input" id="offer-msg" placeholder="Lời nhắn ngắn cho shop (tùy chọn)" />
+                      <button type="submit" class="btn btn-sm btn-soft">Gửi đề xuất giá</button>
+                    </form>
+                  </div>
+                ` : ''}
                 <div id="detail-contact-actions"></div>
-              ` : adminTab === 'settings' || adminTab === 'requests' ? `` : `
+              ` : `
                 <button class="btn btn-outline btn-lg" type="button" style="width:100%;" disabled>
                   ${acc.status === 'RESERVED' ? 'Acc đang được giữ chỗ' : 'Tài khoản đã bán'}
                 </button>
@@ -927,6 +1088,16 @@
         </div>
       </section>
     `;
+
+    if (acc.isFlashSale && acc.flashSaleEndsAt) {
+      detailFlashTimer = setInterval(() => {
+        const cd = document.getElementById('detail-flash-cd');
+        if (!cd) { stopDetailFlashTimer(); return; }
+        const txt = formatCountdown(acc.flashSaleEndsAt);
+        cd.textContent = txt;
+        if (txt === 'Đã hết hạn') stopDetailFlashTimer();
+      }, 1000);
+    }
 
     document.getElementById('gallery-main').addEventListener('click', () => openLightbox(images[activeGalleryIdx]));
     const contactSlot = document.getElementById('detail-contact-actions');
@@ -954,22 +1125,78 @@
       const feedbackEl = document.getElementById('coupon-feedback');
       const finalPriceEl = document.getElementById('buy-final-price');
 
+      appEl.querySelector('[data-detail-cart]')?.addEventListener('click', (e) => {
+        const added = S.toggleCart(acc.id);
+        e.currentTarget.textContent = added ? '✓ Đã trong giỏ' : '🛒 Thêm vào giỏ';
+        showToast(added ? 'Đã thêm vào giỏ hàng.' : 'Đã bỏ khỏi giỏ hàng.', added ? 'success' : 'info');
+      });
+      appEl.querySelector('[data-detail-cmp]')?.addEventListener('click', (e) => {
+        const res = S.toggleCompare(acc.id);
+        if (!res.ok) return showToast(res.message, 'error');
+        e.currentTarget.textContent = res.added ? '✓ Đang so sánh' : '⇄ So sánh';
+        showToast(res.added ? 'Đã thêm vào bảng so sánh.' : 'Đã bỏ khỏi so sánh.');
+      });
+
       document.getElementById('apply-coupon-btn').addEventListener('click', () => {
         const code = document.getElementById('detail-coupon').value.trim();
-        const res = S.calcDiscount(acc.price, code);
+        const res = S.calcDiscount(effPrice, code);
         if (res.error) {
           appliedCode = '';
           feedbackEl.innerHTML = `<span style="color:var(--danger);">${esc(res.error)}</span>`;
-          finalPriceEl.textContent = S.formatVND(acc.price);
+          finalPriceEl.textContent = S.formatVND(effPrice);
         } else if (res.coupon) {
           appliedCode = res.coupon.code;
           feedbackEl.innerHTML = `<span style="color:var(--secondary);">✓ Đã áp dụng <strong>${esc(res.coupon.code)}</strong>: giảm ${S.formatVND(res.amount)}</span>`;
-          finalPriceEl.textContent = S.formatVND(acc.price - res.amount);
+          finalPriceEl.textContent = S.formatVND(effPrice - res.amount);
         } else {
           appliedCode = '';
           feedbackEl.textContent = '';
-          finalPriceEl.textContent = S.formatVND(acc.price);
+          finalPriceEl.textContent = S.formatVND(effPrice);
         }
+      });
+
+      document.getElementById('reserve-vietqr-btn')?.addEventListener('click', async (e) => {
+        if (!S.getState().user.id) { openAuthModal('login'); return showToast('Vui lòng đăng nhập để giữ chỗ VietQR.', 'error'); }
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        btn.textContent = 'Đang tạo mã giữ chỗ...';
+        const res = await S.reserveVietQR(acc.id, appliedCode, false);
+        btn.disabled = false;
+        btn.textContent = '🏦 Giữ chỗ VietQR trực tiếp (15 phút)';
+        if (!res.ok) return showToast(res.message || 'Không thể giữ chỗ VietQR.', 'error');
+        const payAmt = Number(res.amount || res.final_amount || effPrice);
+        const ordCode = res.order_code || res.code || '';
+        const memo = `TGHVORD ${ordCode}`;
+        openModal(`
+          <div class="modal-head">
+            <h3>🏦 Giữ chỗ VietQR 15 phút</h3>
+            <button class="icon-btn" type="button" data-close-modal aria-label="Đóng">✕</button>
+          </div>
+          <div class="qr-card" style="box-shadow:none;padding:8px 0;">
+            <div class="qr-frame"><img src="${buildVietQrUrl(payAmt, memo)}" alt="VietQR thanh toán đơn" width="200" height="200" /></div>
+            <div class="memo-box" style="margin-top:8px;">
+              <small class="text-muted">Nội dung chuyển khoản bắt buộc:</small>
+              <div class="memo-code">${esc(memo)}</div>
+              <button class="btn btn-sm btn-soft" type="button" id="copy-ord-memo">Sao chép nội dung CK</button>
+            </div>
+            <p class="text-muted mt-2" style="font-size:0.84rem;">Số tiền: <strong class="text-primary tabular">${S.formatVND(payAmt)}</strong>. Sau khi chuyển khoản, đơn sẽ tự mở khóa trong mục Hồ sơ.</p>
+          </div>
+        `);
+        document.getElementById('copy-ord-memo')?.addEventListener('click', () => copyText(memo, 'Đã sao chép nội dung CK đơn hàng'));
+      });
+
+      document.getElementById('offer-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!S.getState().user.id) { openAuthModal('login'); return showToast('Vui lòng đăng nhập để trả giá.', 'error'); }
+        const btn = e.target.querySelector('button[type="submit"]');
+        btn.disabled = true;
+        const priceVal = Number(document.getElementById('offer-price').value);
+        const msgVal = document.getElementById('offer-msg').value.trim();
+        const res = await S.submitOffer(acc.id, priceVal, msgVal);
+        btn.disabled = false;
+        if (!res.ok) return showToast(res.message || 'Không gửi được đề xuất giá.', 'error');
+        showToast('Đã gửi đề xuất giá! Theo dõi phản hồi trong Hồ sơ → Trả giá.', 'success');
+        e.target.reset();
       });
 
       document.getElementById('buy-now-btn').addEventListener('click', async (e) => {
@@ -1371,7 +1598,7 @@
                 </div>
                 <a href="#/nap-tien" class="btn btn-primary">+ Nạp tiền</a>
                 <button class="btn btn-outline" type="button" id="logout-btn">Đăng xuất</button>
-              ` : adminTab === 'settings' || adminTab === 'requests' ? `` : `
+              ` : `
                 <button class="btn btn-primary" type="button" id="login-open-btn">Đăng nhập / Đăng ký</button>
               `}
             </div>
@@ -1381,6 +1608,12 @@
             <button class="tab-btn ${profileTab === 'orders' ? 'active' : ''}" type="button" data-ptab="orders">Đơn hàng đã mua (${st.orders.length})</button>
             <button class="tab-btn ${profileTab === 'favorites' ? 'active' : ''}" type="button" data-ptab="favorites">Yêu thích (${favAccounts.length})</button>
             <button class="tab-btn ${profileTab === 'tx' ? 'active' : ''}" type="button" data-ptab="tx">Lịch sử ví (${st.transactions.length})</button>
+            ${st.v2Ready ? `
+              <button class="tab-btn ${profileTab === 'vouchers' ? 'active' : ''}" type="button" data-ptab="vouchers">Ví Voucher (${(st.userVouchers || []).length})</button>
+              <button class="tab-btn ${profileTab === 'rewards' ? 'active' : ''}" type="button" data-ptab="rewards">Hoa Xu &amp; Lượt quay</button>
+              <button class="tab-btn ${profileTab === 'offers' ? 'active' : ''}" type="button" data-ptab="offers">Trả giá (${(st.userOffers || []).length})</button>
+              <button class="tab-btn ${profileTab === 'tickets' ? 'active' : ''}" type="button" data-ptab="tickets">Hỗ trợ / Bảo hành (${(st.userTickets || []).length})</button>
+            ` : ''}
           </div>
 
           <div id="profile-tab-content">
@@ -1406,6 +1639,12 @@
                       ${cr.emailPassword && cr.emailPassword !== '—' ? renderCredRow('Pass Email:', cr.emailPassword, { secret: true, rowKey: `ord-mp-${idx}` }) : ''}
                     </div>
                     ${cr.note ? `<div class="demo-note mt-2">${esc(cr.note)}</div>` : ''}
+                    ${st.v2Ready && o.dbId ? `
+                      <div class="flex-gap mt-2">
+                        <button type="button" class="btn btn-sm btn-soft" data-review-ord="${esc(o.dbId)}" data-review-code="${esc(o.id)}">★ Gửi đánh giá xác thực</button>
+                        <button type="button" class="btn btn-sm btn-outline" data-ticket-ord="${esc(o.dbId)}" data-ticket-code="${esc(o.id)}">🛡 Báo lỗi / Bảo hành</button>
+                      </div>
+                    ` : ''}
                   </div>
                 `;
               }).join('') : `
@@ -1423,7 +1662,104 @@
                   <h3>Chưa có acc yêu thích</h3>
                 </div>
               `
-            ) : `
+            ) : profileTab === 'vouchers' ? (
+              (st.userVouchers || []).length ? `
+                <div class="panel-card">
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th>Mã</th><th>Trạng thái</th><th>Hạn sử dụng</th><th>Thao tác</th></tr></thead>
+                      <tbody>
+                        ${st.userVouchers.map((v) => `
+                          <tr>
+                            <td><strong>${esc(v.code)}</strong></td>
+                            <td>${v.is_used ? '<span class="badge badge-sold">Đã dùng</span>' : '<span class="badge badge-available">Còn hiệu lực</span>'}</td>
+                            <td class="text-muted">${v.expires_at ? new Date(v.expires_at).toLocaleDateString('vi-VN') : '—'}</td>
+                            <td>${!v.is_used ? `<button type="button" class="btn btn-sm btn-soft" data-copy="${esc(v.code)}">Copy mã</button>` : '—'}</td>
+                          </tr>
+                        `).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ` : `<div class="empty-state"><div class="emoji">🎟️</div><h3>Bạn chưa có voucher cá nhân</h3><p>Tham gia Điểm danh hoặc Vòng quay để săn mã giảm giá nhé!</p></div>`
+            ) : profileTab === 'rewards' ? `
+              <div class="stats-grid mb-3">
+                <div class="stat-card"><div class="stat-icon gold">🌸</div><div><div class="val tabular">${st.user.rewardPoints || 0}</div><div class="lbl">Hoa Xu hiện có</div></div></div>
+                <div class="stat-card"><div class="stat-icon rose">🎟️</div><div><div class="val tabular">${st.user.spinTickets || 0}</div><div class="lbl">Vé quay may mắn</div></div></div>
+                <div class="stat-card"><div class="stat-icon sage">🔥</div><div><div class="val tabular">${st.user.checkinStreak || 0} ngày</div><div class="lbl">Chuỗi điểm danh</div></div></div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Nội dung</th><th>Biến động</th><th>Thời gian</th></tr></thead>
+                  <tbody>
+                    ${(st.rewardTx || []).length ? st.rewardTx.map((r) => `
+                      <tr>
+                        <td>${esc(r.note || r.source || 'Hoa Xu')}</td>
+                        <td class="tabular" style="font-weight:700;color:${r.amount >= 0 ? 'var(--secondary)' : 'var(--primary)'};">${r.amount >= 0 ? '+' : ''}${r.amount}</td>
+                        <td class="text-muted">${r.created_at ? new Date(r.created_at).toLocaleString('vi-VN') : ''}</td>
+                      </tr>
+                    `).join('') : `<tr><td colspan="3" class="text-muted" style="text-align:center;">Chưa có lịch sử Hoa Xu.</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            ` : profileTab === 'offers' ? `
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Acc</th><th>Giá đề xuất</th><th>Lời nhắn</th><th>Trạng thái</th><th>Phản hồi Admin</th></tr></thead>
+                  <tbody>
+                    ${(st.userOffers || []).length ? st.userOffers.map((of) => `
+                      <tr>
+                        <td><strong>${esc(of.accounts?.code || of.account_id)}</strong></td>
+                        <td class="tabular"><strong>${S.formatVND(of.offered_price)}</strong></td>
+                        <td>${esc(of.message || '—')}</td>
+                        <td>${statusBadge(of.status)}</td>
+                        <td class="text-muted">${esc(of.admin_note || '—')}</td>
+                      </tr>
+                    `).join('') : `<tr><td colspan="5" class="text-muted" style="text-align:center;">Bạn chưa gửi đề xuất trả giá nào.</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            ` : profileTab === 'tickets' ? `
+              <div class="panel-card mb-3">
+                <h3 class="mb-2">Gửi yêu cầu hỗ trợ / bảo hành</h3>
+                <form id="profile-ticket-form" style="display:flex;flex-direction:column;gap:10px;">
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="tk-order">Đơn hàng liên quan (tùy chọn)</label>
+                      <select class="select" id="tk-order" name="orderRef">
+                        <option value="">Không gắn đơn cụ thể</option>
+                        ${st.orders.map((o) => `<option value="${esc(o.dbId || '')}|${esc(o.id)}">${esc(o.id)} — ${esc(o.accountCode)}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="tk-subject">Tiêu đề</label>
+                      <input class="input" id="tk-subject" name="subject" placeholder="VD: Hỗ trợ đổi mật khẩu / Khiếu nại sai mô tả" required />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="tk-msg">Nội dung chi tiết</label>
+                    <textarea class="textarea" id="tk-msg" name="message" placeholder="Mô tả vấn đề bạn gặp phải..." required></textarea>
+                  </div>
+                  <button type="submit" class="btn btn-primary" style="align-self:flex-start;">Gửi yêu cầu hỗ trợ</button>
+                </form>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Đơn</th><th>Tiêu đề</th><th>Trạng thái</th><th>Phản hồi Admin</th><th>Ngày tạo</th></tr></thead>
+                  <tbody>
+                    ${(st.userTickets || []).length ? st.userTickets.map((t) => `
+                      <tr>
+                        <td><strong>${esc(t.order_code || '—')}</strong></td>
+                        <td>${esc(t.subject)}</td>
+                        <td><span class="badge ${t.status === 'RESOLVED' || t.status === 'CLOSED' ? 'badge-available' : 'badge-reserved'}">${esc(t.status)}</span></td>
+                        <td class="text-muted">${esc(t.admin_reply || 'Chờ phản hồi')}</td>
+                        <td class="text-muted">${t.created_at ? new Date(t.created_at).toLocaleString('vi-VN') : ''}</td>
+                      </tr>
+                    `).join('') : `<tr><td colspan="5" class="text-muted" style="text-align:center;">Bạn chưa có ticket hỗ trợ nào.</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            ` : `
               <div class="table-wrap">
                 <table>
                   <thead><tr><th>Mã GD</th><th>Loại</th><th>Số tiền</th><th>Nội dung</th><th>Thời gian</th></tr></thead>
@@ -1462,6 +1798,72 @@
         profileTab = btn.getAttribute('data-ptab');
         renderProfile();
       });
+    });
+    appEl.querySelectorAll('[data-review-ord]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ordId = btn.getAttribute('data-review-ord');
+        const ordCode = btn.getAttribute('data-review-code');
+        openModal(`
+          <div class="modal-head">
+            <h3>Đánh giá đơn ${esc(ordCode)}</h3>
+            <button class="icon-btn" type="button" data-close-modal aria-label="Đóng">✕</button>
+          </div>
+          <form id="review-form">
+            <div class="field mb-2">
+              <label for="rv-rating">Số sao</label>
+              <select class="select" id="rv-rating" name="rating">
+                <option value="5">★★★★★ (5/5 — Rất hài lòng)</option>
+                <option value="4">★★★★ (4/5 — Tốt)</option>
+                <option value="3">★★★ (3/5 — Bình thường)</option>
+                <option value="2">★★ (2/5 — Chưa ưng lắm)</option>
+                <option value="1">★ (1/5 — Cần cải thiện)</option>
+              </select>
+            </div>
+            <div class="field mb-3">
+              <label for="rv-content">Nhận xét thực tế của bạn</label>
+              <textarea class="textarea" id="rv-content" name="content" placeholder="Acc đúng mô tả, giao nhanh..." required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Gửi đánh giá</button>
+          </form>
+        `);
+        document.getElementById('review-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const sbBtn = e.target.querySelector('button[type="submit"]');
+          sbBtn.disabled = true;
+          const fd = new FormData(e.target);
+          const res = await S.submitReview({ orderId: ordId, rating: fd.get('rating'), content: fd.get('content') });
+          sbBtn.disabled = false;
+          if (!res.ok) return showToast(res.message || 'Không gửi được đánh giá.', 'error');
+          closeModal();
+          showToast('Cảm ơn bạn đã gửi đánh giá xác thực!', 'success');
+        });
+      });
+    });
+    appEl.querySelectorAll('[data-ticket-ord]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        profileTab = 'tickets';
+        renderProfile();
+        const sel = document.getElementById('tk-order');
+        if (sel) sel.value = `${btn.getAttribute('data-ticket-ord')}|${btn.getAttribute('data-ticket-code')}`;
+      });
+    });
+    document.getElementById('profile-ticket-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!S.getState().user.id) { openAuthModal('login'); return; }
+      const btn = e.target.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      const fd = new FormData(e.target);
+      const [orderId, orderCode] = String(fd.get('orderRef') || '').split('|');
+      const res = await S.submitSupportTicket({
+        orderId: orderId || null,
+        orderCode: orderCode || '',
+        subject: fd.get('subject'),
+        message: fd.get('message')
+      });
+      btn.disabled = false;
+      if (!res.ok) return showToast(res.message || 'Không gửi được ticket.', 'error');
+      showToast('Đã gửi yêu cầu hỗ trợ!', 'success');
+      renderProfile();
     });
     bindCredentialActions(appEl);
     bindCardActions(appEl);
@@ -1552,6 +1954,7 @@
             <button class="tab-btn ${adminTab === 'orders' ? 'active' : ''}" type="button" data-atab="orders">Đơn hàng (${allOrders.length})</button>
             <button class="tab-btn ${adminTab === 'users' ? 'active' : ''}" type="button" data-atab="users">Người dùng &amp; Ví (${st.adminUsers.length})</button>
             <button class="tab-btn ${adminTab === 'requests' ? 'active' : ''}" type="button" data-atab="requests">Yêu cầu V2</button>
+            <button class="tab-btn ${adminTab === 'v2catalog' ? 'active' : ''}" type="button" data-atab="v2catalog">Túi mù &amp; Vòng quay</button>
             <button class="tab-btn ${adminTab === 'settings' ? 'active' : ''}" type="button" data-atab="settings">Cấu hình &amp; Liên hệ</button>
           </div>
 
@@ -1599,7 +2002,7 @@
                   ${allConsigns.length ? allConsigns.map((c) => `
                     <tr>
                       <td><strong>${esc(c.code || c.id)}</strong></td>
-                      <td>${c.type === 'CONSIGN' ? 'Ký gửi (10%)' : 'Thu mua'}</td>
+                      <td>${c.type === 'CONSIGN' ? 'Ký gửi (10%)' : c.type === 'TRADE_IN' ? 'Thu cũ đổi mới' : 'Thu mua'}</td>
                       <td>${esc(c.server)} • Lv.${c.level} • VIP ${c.vipLevel}</td>
                       <td>
                         ${Array.isArray(c.images) && c.images.length
@@ -1642,7 +2045,7 @@
                 </tbody>
               </table>
             </div>
-          ` : adminTab === 'settings' || adminTab === 'requests' ? `` : `
+          ` : (adminTab === 'settings' || adminTab === 'requests' || adminTab === 'v2catalog') ? `` : `
             <div class="admin-toolbar">
               <input class="input" id="admin-ord-q" placeholder="Tìm mã đơn, mã acc..." value="${esc(adminFilter.orderQ)}" />
             </div>
@@ -1664,7 +2067,7 @@
                   </tbody>
                 </table>
               </div>
-            ` : adminTab === 'settings' || adminTab === 'requests' ? `` : `<div class="empty-state"><div class="emoji">📋</div><h3>Chưa có đơn hàng phù hợp</h3></div>`}
+            ` : `<div class="empty-state"><div class="emoji">📋</div><h3>Chưa có đơn hàng phù hợp</h3></div>`}
           `}
         </div>
       </section>
@@ -1689,7 +2092,12 @@
     } else if (adminTab === 'requests' && window.TGHVAdminExtras) {
       window.TGHVAdminExtras.renderRequestsTab({
         container: document.getElementById('admin-extra-container'),
-        S, showToast, rerender: renderAdmin
+        S, showToast, openModal, rerender: renderAdmin
+      });
+    } else if (adminTab === 'v2catalog' && window.TGHVAdminExtras) {
+      window.TGHVAdminExtras.renderCatalogV2Tab({
+        container: document.getElementById('admin-extra-container'),
+        S, showToast, openModal, openConfirmModal, rerender: renderAdmin
       });
     }
 
@@ -1904,6 +2312,24 @@
           Ghim làm acc nổi bật ở Trang chủ
         </label>
         <div class="form-grid-2 mb-2">
+          <label class="checkbox-row">
+            <input type="checkbox" name="isConsigned" ${acc?.isConsigned ? 'checked' : ''} />
+            Acc Ký Gửi (hiện nhãn Ký gửi)
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" name="allowOffer" ${acc?.allowOffer ? 'checked' : ''} />
+            Cho phép khách trả giá
+          </label>
+        </div>
+        <div class="form-grid-2 mb-2">
+          <div class="field"><label for="ac-min-offer">Giá trả tối thiểu (VNĐ, tùy chọn)</label><input type="number" class="input tabular" id="ac-min-offer" name="minOfferPrice" value="${acc?.minOfferPrice ?? ''}" placeholder="Bỏ trống nếu không đặt" /></div>
+          <div class="field"><label for="ac-flash-price">Giá Flash Sale (VNĐ, tùy chọn)</label><input type="number" class="input tabular" id="ac-flash-price" name="flashSalePrice" value="${acc?.flashSalePrice ?? ''}" placeholder="Thấp hơn giá bán" /></div>
+        </div>
+        <div class="field mb-2">
+          <label for="ac-flash-end">Thời điểm kết thúc Flash Sale</label>
+          <input type="datetime-local" class="input" id="ac-flash-end" name="flashSaleEndsAt" value="${esc(toDatetimeLocalVal(acc?.flashSaleEndsAt))}" />
+        </div>
+        <div class="form-grid-2 mb-2">
           <div class="field"><label for="ac-user">Tài khoản bàn giao</label><input class="input" id="ac-user" name="username" value="${esc(isEdit ? '' : (acc?.credentials?.username || ''))}" placeholder="${isEdit ? 'Để trống nếu giữ nguyên' : 'user_tghv'}" ${isDraftFromConsign ? 'required' : ''} /></div>
           <div class="field"><label for="ac-pass">Mật khẩu bàn giao</label><input class="input" id="ac-pass" name="password" value="${esc(isEdit ? '' : (acc?.credentials?.password || ''))}" placeholder="${isEdit ? 'Để trống nếu giữ nguyên' : 'Mật khẩu game'}" ${isDraftFromConsign ? 'required' : ''} /></div>
         </div>
@@ -1931,6 +2357,11 @@
       submitBtn.textContent = 'Đang lưu...';
       const data = Object.fromEntries(new FormData(e.target).entries());
       data.featured = Boolean(e.target.querySelector('[name="featured"]').checked);
+      data.isConsigned = Boolean(e.target.querySelector('[name="isConsigned"]').checked);
+      data.allowOffer = Boolean(e.target.querySelector('[name="allowOffer"]').checked);
+      data.minOfferPrice = data.minOfferPrice ? Number(data.minOfferPrice) : null;
+      data.flashSalePrice = data.flashSalePrice ? Number(data.flashSalePrice) : null;
+      data.flashSaleEndsAt = data.flashSaleEndsAt ? new Date(data.flashSaleEndsAt).toISOString() : null;
       if (isEdit) data.id = acc.id;
       if (isDraftFromConsign) {
         data.consignmentId = acc.consignmentId;
@@ -2035,6 +2466,9 @@
   function render() {
     const { path, params } = getCurrentRoute();
     if (path !== '/nap-tien') stopTopupPolling();
+    if (!path.startsWith('/tai-khoan/')) stopDetailFlashTimer();
+    if (path !== '/diem-danh') window.TGHVCheckin?.stopTimer?.();
+    if (path !== '/san-deal') window.TGHVShopExtras?.stopDealsTimer?.();
     updateHeader();
 
     if (path === '/' || path === '') return renderHome();
@@ -2044,7 +2478,7 @@
       return renderDetail(path.replace('/tai-khoan/', ''));
     }
     if (path === '/san-deal' && window.TGHVShopExtras) {
-      return window.TGHVShopExtras.renderDeals({ appEl, S, renderAccountCard, bindCardActions, showToast, openModal, openAuthModal });
+      return window.TGHVShopExtras.renderDeals({ appEl, S, renderAccountCard, bindCardActions, renderCredRow, bindCredentialActions, showToast, openModal, openAuthModal });
     }
     if (path === '/gio-hang' && window.TGHVShopExtras) {
       return window.TGHVShopExtras.renderCart({ appEl, S, showToast, openAuthModal });
@@ -2053,7 +2487,7 @@
       return window.TGHVWheel.render({ appEl, S, showToast, openModal, openAuthModal });
     }
     if (path === '/diem-danh' && window.TGHVCheckin) {
-      return window.TGHVCheckin.render({ appEl, S, showToast, openAuthModal });
+      return window.TGHVCheckin.render({ appEl, S, showToast, openModal, openConfirmModal, openAuthModal });
     }
     if (path === '/thu-mua-ky-gui') return renderConsignment();
     if (path === '/nap-tien') return renderTopup();
@@ -2147,6 +2581,11 @@
     pgMenu.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => pgMenu.classList.remove('open')));
   }
   window.TGHVContact?.mountFloatingWidget?.(openModal);
+  window.TGHVChristmas?.mount?.();
+  window.addEventListener('tghv:themechange', () => {
+    const p = getCurrentRoute().path;
+    if (['/', '/vong-quay', '/diem-danh', '/san-deal'].includes(p)) render();
+  });
   document.getElementById('footer-refresh-data')?.addEventListener('click', async () => {
     await S.refresh();
     showToast('Đã đồng bộ lại dữ liệu từ Supabase.', 'success');

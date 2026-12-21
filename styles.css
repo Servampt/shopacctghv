@@ -108,9 +108,16 @@ button, input, select, textarea {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: rgba(255, 251, 247, 0.94);
+  background: rgba(255, 251, 247, 0.96);
   border-bottom: 1px solid var(--border);
   height: var(--header-h);
+}
+@supports ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
+  .site-header {
+    background: rgba(255, 251, 247, 0.88);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
 }
 
 .header-inner {
@@ -153,13 +160,14 @@ button, input, select, textarea {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+  flex-wrap: nowrap;
 }
 
 .nav-link {
-  padding: 9px 13px;
+  padding: 8px 10px;
   border-radius: var(--radius-pill);
-  font-size: 0.9rem;
+  font-size: 0.86rem;
   font-weight: 500;
   color: var(--text-muted);
   transition: background-color 0.18s var(--ease), color 0.18s var(--ease);
@@ -1604,8 +1612,10 @@ tr:last-child td {
     margin-bottom: 10px;
   }
   .acc-spec-item { padding: 4px 6px; }
-  .acc-footer { flex-direction: column; align-items: stretch; gap: 6px; }
-  .acc-footer .btn { width: 100%; min-height: 40px; }
+  .acc-footer { flex-direction: column; align-items: stretch; gap: 7px; }
+  .acc-card-actions { display: flex; align-items: center; gap: 5px; width: 100%; }
+  .acc-card-actions .btn-icon-sq { width: 38px; height: 38px; min-height: 38px; padding: 0; flex-shrink: 0; border-radius: 10px; }
+  .acc-card-actions .btn-view-main { flex: 1; min-height: 38px; padding: 6px 10px; }
   .consign-banner { padding: 22px 18px; }
 
   /* Bottom Sheet Modal on Mobile */
@@ -2053,20 +2063,65 @@ tr:last-child td {
 }
 
 /* Responsive overrides for V2 Mobile Bottom Bar */
+.acc-card-actions { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+.acc-card-actions .btn-icon-sq { width: 34px; height: 34px; min-height: 34px; padding: 0; flex-shrink: 0; border-radius: 10px; }
+.detail-flash-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--primary);
+  color: #fff;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  margin-top: 12px;
+}
+.recent-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+.recent-mini {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  display: block;
+  transition: transform 0.16s var(--ease), border-color 0.16s var(--ease);
+}
+.recent-mini:hover { transform: translateY(-2px); border-color: var(--secondary); }
+.recent-mini img { width: 100%; aspect-ratio: 4/3; object-fit: cover; }
+.recent-mini-body { padding: 8px 10px; font-size: 0.8rem; }
+
+@media (max-width: 1180px) {
+  .nav-link { padding: 8px 8px; font-size: 0.82rem; }
+  .header-inner { gap: 8px; }
+}
+@media (max-width: 1020px) {
+  .nav-links { display: none; }
+  .mobile-menu-btn { display: grid; }
+}
 @media (max-width: 900px) {
   .checkin-grid { grid-template-columns: repeat(4, 1fr); }
 }
 @media (max-width: 640px) {
   .bottom-nav { display: grid; }
   .points-pill { display: none !important; }
-  .site-footer { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
-  .contact-fab-root { bottom: calc(80px + env(safe-area-inset-bottom)); right: 14px; }
+  .site-footer { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .contact-fab-root { bottom: calc(80px + env(safe-area-inset-bottom)); right: 14px; transition: bottom 0.2s var(--ease); }
+  body.has-compare-bar .contact-fab-root { bottom: calc(148px + env(safe-area-inset-bottom)); }
   .compare-bar {
     bottom: calc(74px + env(safe-area-inset-bottom));
     border-radius: var(--radius-md);
     width: calc(100vw - 24px);
     justify-content: space-between;
+    padding: 8px 12px;
+    gap: 8px;
   }
-  .toast-container { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .toast-container { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  body.has-compare-bar .toast-container { bottom: calc(152px + env(safe-area-inset-bottom)); }
   .checkin-grid { grid-template-columns: repeat(2, 1fr); }
 }

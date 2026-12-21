@@ -214,3 +214,11 @@ Chọn bộ công nghệ phổ biến, dễ bảo trì, tối ưu SEO và tốc 
 1. **Loại Database bạn đang có:** PostgreSQL, MySQL, MongoDB, hay Supabase? (Để cấu hình đúng ORM/adapter ngay từ đầu.)
 2. **Cổng nhận biến động số dư VietQR dự kiến:** SePay, PayOS, hay Casso? (Hoặc làm sẵn mock webhook để gắn key sau.)
 3. **Mức phí/hoa hồng ký gửi mặc định** (nếu muốn hiển thị sẵn trên form `/thu-mua-ky-gui`).
+
+---
+
+## 10. Chế Độ Giáng Sinh (Cozy Winter Botanical / Boutique Noel)
+
+- Theme Noel được bật mặc định qua `body.theme-christmas`, module `js/features/christmas.js` và stylesheet `css/christmas.css`.
+- Khách truy cập hoặc Admin có thể bật/tắt **Chế độ Noel** và **Tuyết rơi** bất kỳ lúc nào ngay ở cụm nút dưới **Footer** (trạng thái lưu trong `localStorage`).
+- Sau mùa lễ, nếu muốn mặc định tắt Noel cho mọi khách mới: đổi `loadBool(THEME_KEY, true)` → `loadBool(THEME_KEY, false)` trong `js/features/christmas.js` và gỡ class `theme-christmas` khỏi thẻ `<body>` trong `index.html`.

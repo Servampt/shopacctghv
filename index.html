@@ -4,13 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>shopacctghv — Shop Mua Bán, Thu Mua &amp; Ký Gửi Acc Thế Giới Hoa Viên</title>
-  <meta name="description" content="shopacctghv: Hệ thống mua bán tự động, túi mù, vòng quay may mắn, điểm danh nhận quà và ký gửi tài khoản game Thế Giới Hoa Viên." />
+  <meta name="description" content="shopacctghv: Hệ thống mua bán tự động, túi mù, vòng quay may mắn, điểm danh Noel nhận quà và ký gửi tài khoản game Thế Giới Hoa Viên uy tín 24/7." />
+  <meta name="theme-color" content="#1f4f3c" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="vi_VN" />
+  <meta property="og:title" content="shopacctghv — Shop Acc Thế Giới Hoa Viên Tự Động 24/7" />
+  <meta property="og:description" content="Mua bán tự động, túi mù, vòng quay may mắn, điểm danh nhận quà và ký gửi acc Thế Giới Hoa Viên an toàn, bảo hành minh bạch." />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="shopacctghv — Shop Acc Thế Giới Hoa Viên" />
+  <meta name="twitter:description" content="Săn acc đẹp, Deal Giáng Sinh, Túi Mù &amp; Vòng Quay Noel tự động 24/7." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231f4f3c'/%3E%3Cpath d='M32 10 L36.5 23.5 L50 28 L36.5 32.5 L32 46 L27.5 32.5 L14 28 L27.5 23.5 Z' fill='%23c99535'/%3E%3Ccircle cx='32' cy='28' r='4.5' fill='%23fdfaf6'/%3E%3Ccircle cx='24' cy='48' r='4' fill='%23a82838'/%3E%3Ccircle cx='40' cy='48' r='4' fill='%23a82838'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Lora:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261222-xmas" />
+  <link rel="stylesheet" href="css/christmas.css?v=20261222-xmas" />
 </head>
-<body>
+<body class="theme-christmas">
   <!-- Header -->
   <header class="site-header">
     <div class="container header-inner">
@@ -36,7 +46,7 @@
           <button type="button" class="nav-link nav-dropdown-btn" id="playground-btn" aria-expanded="false">Sân chơi ▾</button>
           <div class="nav-dropdown-menu" id="playground-menu">
             <a href="#/vong-quay">🎡 Vòng quay may mắn</a>
-            <a href="#/diem-danh">💧 Điểm danh 7 ngày</a>
+            <a href="#/diem-danh">🎁 Điểm danh 7 ngày</a>
             <a href="#/diem-danh">🌸 Tiệm đổi Hoa Xu</a>
           </div>
         </div>
@@ -108,9 +118,10 @@
             </span>
             <div>shopacctghv<span class="sub">Thế Giới Hoa Viên</span></div>
           </a>
-          <p style="margin: 0; max-width: 320px;">
+          <p style="margin: 0 0 14px; max-width: 320px;">
             Chuyên mua bán tự động, túi mù, vòng quay may mắn, thu mua và ký gửi tài khoản game Thế Giới Hoa Viên uy tín 24/7.
           </p>
+          <div class="footer-theme-controls" id="footer-theme-controls"></div>
         </div>
         <div>
           <h4>Danh mục &amp; Sân chơi</h4>
@@ -152,7 +163,7 @@
     <a href="#/" class="bottom-nav-item" data-route="/"><span>🏠</span><small>Trang chủ</small></a>
     <a href="#/tai-khoan" class="bottom-nav-item" data-route="/tai-khoan"><span>🌸</span><small>Kho acc</small></a>
     <a href="#/vong-quay" class="bottom-nav-item" data-route="/vong-quay"><span>🎡</span><small>Vòng quay</small></a>
-    <a href="#/diem-danh" class="bottom-nav-item" data-route="/diem-danh"><span>💧</span><small>Điểm danh</small></a>
+    <a href="#/diem-danh" class="bottom-nav-item" data-route="/diem-danh"><span>🎁</span><small>Điểm danh</small></a>
     <a href="#/ho-so" class="bottom-nav-item" data-route="/ho-so"><span>👤</span><small>Hồ sơ</small></a>
   </nav>
 
@@ -170,15 +181,16 @@
   <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <script defer src="js/config.js"></script>
-  <script defer src="js/supabase-client.js"></script>
-  <script defer src="js/data.js"></script>
-  <script defer src="js/store.js"></script>
-  <script defer src="js/features/contact.js"></script>
-  <script defer src="js/features/wheel.js"></script>
-  <script defer src="js/features/checkin.js"></script>
-  <script defer src="js/features/shop-extras.js"></script>
-  <script defer src="js/features/admin-extras.js"></script>
-  <script defer src="js/app.js"></script>
+  <script defer src="js/config.js?v=20261222-xmas"></script>
+  <script defer src="js/supabase-client.js?v=20261222-xmas"></script>
+  <script defer src="js/data.js?v=20261222-xmas"></script>
+  <script defer src="js/store.js?v=20261222-xmas"></script>
+  <script defer src="js/features/christmas.js?v=20261222-xmas"></script>
+  <script defer src="js/features/contact.js?v=20261222-xmas"></script>
+  <script defer src="js/features/wheel.js?v=20261222-xmas"></script>
+  <script defer src="js/features/checkin.js?v=20261222-xmas"></script>
+  <script defer src="js/features/shop-extras.js?v=20261222-xmas"></script>
+  <script defer src="js/features/admin-extras.js?v=20261222-xmas"></script>
+  <script defer src="js/app.js?v=20261222-xmas"></script>
 </body>
 </html>

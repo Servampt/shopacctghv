@@ -142,6 +142,7 @@
     randomBoxes: [],
     wheelPrizes: [],
     wheelLogs: [],
+    userWheelLogs: [],
     storeItems: [],
     missions: [],
     userMissions: [],
@@ -279,6 +280,7 @@
     state.userMissions = [];
     state.userOffers = [];
     state.userTickets = [];
+    state.userWheelLogs = [];
 
     if (!sb || !state.session?.user) {
       state.user = {
@@ -369,18 +371,20 @@
     }
 
     if (state.v2Ready) {
-      const [uvRes, rtxRes, umRes, offRes, tkRes] = await Promise.all([
+      const [uvRes, rtxRes, umRes, offRes, tkRes, uwRes] = await Promise.all([
         safeSelect(sb.from('user_vouchers').select('*').eq('user_id', uid).order('created_at', { ascending: false })),
         safeSelect(sb.from('reward_transactions').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(30)),
         safeSelect(sb.from('user_missions').select('mission_id').eq('user_id', uid)),
         safeSelect(sb.from('offers').select('*,accounts(code,title,price)').eq('user_id', uid).order('created_at', { ascending: false })),
-        safeSelect(sb.from('support_tickets').select('*').eq('user_id', uid).order('created_at', { ascending: false }))
+        safeSelect(sb.from('support_tickets').select('*').eq('user_id', uid).order('created_at', { ascending: false })),
+        safeSelect(sb.from('wheel_logs').select('prize_label,prize_type,prize_value,pay_mode,cost_amount,created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(20))
       ]);
       if (uvRes.ok) state.userVouchers = uvRes.data;
       if (rtxRes.ok) state.rewardTx = rtxRes.data;
       if (umRes.ok) state.userMissions = umRes.data.map((x) => x.mission_id);
       if (offRes.ok) state.userOffers = offRes.data;
       if (tkRes.ok) state.userTickets = tkRes.data;
+      if (uwRes.ok) state.userWheelLogs = uwRes.data;
     }
 
     if (state.user.role === 'ADMIN') {
@@ -648,11 +652,93 @@
       return { ok: true };
     },
 
-    // Admin settings
+    // Admin settings & V2 management
     async saveSetting(key, value) {
       if (!sb || state.user.role !== 'ADMIN') return { ok: false, message: 'Chỉ ADMIN mới có quyền lưu cấu hình.' };
       if (!state.v2Ready) return { ok: false, message: 'Hãy chạy supabase/migration_v2_features.sql trước.' };
       const { error } = await sb.from('app_settings').upsert({ key, value, updated_at: new Date().toISOString() });
+      if (error) return { ok: false, message: error.message };
+      await refreshPublicData();
+      emit();
+      return { ok: true };
+    },
+    async updateTicketStatus(id, status, adminReply = '') {
+      if (!sb || state.user.role !== 'ADMIN' || !state.v2Ready) return { ok: false, message: 'Không thể cập nhật ticket.' };
+      const { error } = await sb.from('support_tickets').update({ status, admin_reply: adminReply }).eq('id', id);
+      if (error) return { ok: false, message: error.message };
+      await refreshUserData();
+      emit();
+      return { ok: true };
+    },
+    async updateCustomRequestStatus(id, status, adminNote = '') {
+      if (!sb || state.user.role !== 'ADMIN' || !state.v2Ready) return { ok: false, message: 'Không thể cập nhật yêu cầu.' };
+      const { error } = await sb.from('custom_requests').update({ status, admin_note: adminNote }).eq('id', id);
+      if (error) return { ok: false, message: error.message };
+      await refreshUserData();
+      emit();
+      return { ok: true };
+    },
+    async saveRandomBox(box) {
+      if (!sb || state.user.role !== 'ADMIN' || !state.v2Ready) return { ok: false, message: 'Chỉ ADMIN (khi đã chạy SQL V2).' };
+      const payload = {
+        code: String(box.code || '').trim().toUpperCase() || `BOX-${Math.floor(100 + Math.random() * 899)}`,
+        name: String(box.name || '').trim(),
+        description: String(box.description || '').trim(),
+        price: Math.max(0, Number(box.price) || 0),
+        tier: String(box.tier || 'STANDARD').trim().toUpperCase(),
+        lv_range: String(box.lv_range || 'Lv.15 – Lv.70').trim(),
+        vip_range: String(box.vip_range || 'VIP 0 – VIP 8').trim(),
+        active: box.active !== false
+      };
+      const query = box.id
+        ? sb.from('random_boxes').update(payload).eq('id', box.id)
+        : sb.from('random_boxes').insert(payload);
+      const { error } = await query;
+      if (error) return { ok: false, message: error.message };
+      await refreshPublicData();
+      emit();
+      return { ok: true };
+    },
+    async addRandomPoolItem(item) {
+      if (!sb || state.user.role !== 'ADMIN' || !state.v2Ready) return { ok: false, message: 'Chỉ ADMIN (khi đã chạy SQL V2).' };
+      const { error } = await sb.from('random_pool_items').insert({
+        box_id: item.box_id,
+        label: String(item.label || '').trim(),
+        tier: String(item.tier || 'COMMON').trim().toUpperCase(),
+        username: String(item.username || '').trim(),
+        password: String(item.password || '').trim(),
+        email: String(item.email || 'Chưa liên kết (Trắng TT)').trim(),
+        email_password: String(item.email_password || '—').trim(),
+        note: String(item.note || '').trim(),
+        status: 'AVAILABLE'
+      });
+      if (error) return { ok: false, message: error.message };
+      return { ok: true };
+    },
+    async saveWheelPrize(prize) {
+      if (!sb || state.user.role !== 'ADMIN' || !state.v2Ready) return { ok: false, message: 'Chỉ ADMIN (khi đã chạy SQL V2).' };
+      const payload = {
+        label: String(prize.label || '').trim(),
+        prize_type: prize.prize_type || 'POINTS',
+        prize_value: Math.max(0, Number(prize.prize_value) || 0),
+        weight: Math.max(0, Number(prize.weight) || 0),
+        stock: prize.stock === '' || prize.stock === null || prize.stock === undefined ? null : Math.max(0, Number(prize.stock)),
+        color: String(prize.color || '#e9f3ec').trim(),
+        sort_order: Number(prize.sort_order) || 1,
+        active: prize.active !== false
+      };
+      const query = prize.id
+        ? sb.from('wheel_prizes').update(payload).eq('id', prize.id)
+        : sb.from('wheel_prizes').insert(payload);
+      const { error } = await query;
+      if (error) return { ok: false, message: error.message };
+      await refreshPublicData();
+      emit();
+      return { ok: true };
+    },
+    async deleteWheelPrize(id) {
+      if (!sb || state.user.role !== 'ADMIN' || !state.v2Ready) return { ok: false, message: 'Không có quyền xóa.' };
+      const { error } = await sb.from('wheel_prizes').delete().eq('id', id);
       if (error) return { ok: false, message: error.message };
       await refreshPublicData();
       emit();
