@@ -672,7 +672,7 @@
     const st = S.getState();
     const presets = [50000, 100000, 200000, 500000, 1000000, 2000000];
     const memo = st.user.id ? `TGHV ${st.user.id}` : 'TGHV DANG-NHAP-DE-LAY-MA';
-    const qrUrl = `https://img.vietqr.io/image/MB-0987654321-compact2.png?amount=${selectedTopup}&addInfo=${encodeURIComponent(memo)}&accountName=SHOPACCTGHV`;
+    const qrUrl = `https://img.vietqr.io/image/MB-0326877180-compact2.png?amount=${selectedTopup}&addInfo=${encodeURIComponent(memo)}&accountName=NGUYEN%20HOANG%20GIA%20BAO`;
 
     appEl.innerHTML = `
       <section class="section">
@@ -711,9 +711,9 @@
                 <img src="${qrUrl}" alt="Mã VietQR" onerror="this.outerHTML='<div style=&quot;font-size:0.82rem;color:#76605a;padding:12px;&quot;><strong>QR MẪU</strong><br/>Cập nhật số tài khoản ngân hàng của bạn trong file js/app.js</div>'" />
               </div>
               <div style="text-align:left; font-size:0.88rem; max-width:340px; margin:0 auto;">
-                <div class="cred-row"><span>Ngân hàng:</span><strong>MB Bank (Cấu hình thật)</strong></div>
-                <div class="cred-row"><span>Số tài khoản:</span><strong>0987654321</strong></div>
-                <div class="cred-row"><span>Chủ tài khoản:</span><strong>SHOPACCTGHV</strong></div>
+                <div class="cred-row"><span>Ngân hàng:</span><strong>MB Bank</strong></div>
+                <div class="cred-row"><span>Số tài khoản:</span><strong>0326877180</strong></div>
+                <div class="cred-row"><span>Chủ tài khoản:</span><strong>NGUYEN HOANG GIA BAO</strong></div>
                 <div class="cred-row"><span>Số tiền:</span><strong class="text-primary">${S.formatVND(selectedTopup)}</strong></div>
                 <div class="cred-row">
                   <span>Nội dung CK:</span>
