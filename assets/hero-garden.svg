@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fde4ec"/>
+      <stop offset="52%" stop-color="#fff4e6"/>
+      <stop offset="100%" stop-color="#e3f1e5"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="72%" cy="22%" r="36%">
+      <stop offset="0%" stop-color="#fff8d6" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#ffd9c4" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#ffd9c4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hill1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b9d7be"/>
+      <stop offset="100%" stop-color="#8cb796"/>
+    </linearGradient>
+    <linearGradient id="hill2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9dc3a4"/>
+      <stop offset="100%" stop-color="#6e9e79"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#d7ece6" stop-opacity="0.58"/>
+    </linearGradient>
+    <linearGradient id="path" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7eadc"/>
+      <stop offset="100%" stop-color="#e7d2bf"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#sky)"/>
+  <rect width="800" height="600" fill="url(#sun)"/>
+
+  <!-- Soft clouds -->
+  <g fill="#ffffff" opacity="0.72">
+    <ellipse cx="165" cy="115" rx="68" ry="22"/>
+    <ellipse cx="210" cy="108" rx="46" ry="20"/>
+    <ellipse cx="620" cy="92" rx="62" ry="18"/>
+    <ellipse cx="660" cy="88" rx="38" ry="16"/>
+  </g>
+
+  <!-- Distant hills -->
+  <path d="M0 365 Q190 285 410 340 T800 320 L800 600 L0 600 Z" fill="url(#hill1)"/>
+  <path d="M0 410 Q220 345 450 390 T800 365 L800 600 L0 600 Z" fill="url(#hill2)"/>
+
+  <!-- Glass greenhouse -->
+  <g transform="translate(265, 198)">
+    <rect x="0" y="95" width="270" height="125" rx="8" fill="url(#glass)" stroke="#e9eef0" stroke-width="4"/>
+    <path d="M-8 98 Q135 -18 278 98 Z" fill="url(#glass)" stroke="#eef4f2" stroke-width="4"/>
+    <line x1="135" y1="18" x2="135" y2="220" stroke="#ffffff" stroke-width="3" opacity="0.85"/>
+    <line x1="65" y1="54" x2="65" y2="220" stroke="#ffffff" stroke-width="2.5" opacity="0.7"/>
+    <line x1="205" y1="54" x2="205" y2="220" stroke="#ffffff" stroke-width="2.5" opacity="0.7"/>
+    <path d="M108 220 L108 148 Q135 124 162 148 L162 220 Z" fill="#fff5ea" stroke="#d9c6b4" stroke-width="3"/>
+    <circle cx="152" cy="182" r="3" fill="#d4a24c"/>
+    <!-- Plants inside -->
+    <circle cx="38" cy="195" r="24" fill="#88b891" opacity="0.8"/>
+    <circle cx="232" cy="190" r="28" fill="#88b891" opacity="0.8"/>
+    <circle cx="36" cy="188" r="6" fill="#f39cb5"/>
+    <circle cx="52" cy="182" r="5" fill="#fbd27e"/>
+    <circle cx="222" cy="180" r="7" fill="#f39cb5"/>
+    <circle cx="242" cy="176" r="5" fill="#c7b5ea"/>
+  </g>
+
+  <!-- Garden stone pathway -->
+  <path d="M372 418 Q400 485 335 600 L485 600 Q422 485 428 418 Z" fill="url(#path)"/>
+  <g fill="#f9efe5" stroke="#d8c1ad" stroke-width="2">
+    <ellipse cx="400" cy="442" rx="22" ry="7"/>
+    <ellipse cx="398" cy="472" rx="28" ry="8"/>
+    <ellipse cx="406" cy="510" rx="34" ry="10"/>
+    <ellipse cx="398" cy="556" rx="44" ry="13"/>
+  </g>
+
+  <!-- Foreground flower beds -->
+  <path d="M0 445 Q150 415 340 485 L310 600 L0 600 Z" fill="#6d9c76"/>
+  <path d="M800 440 Q650 412 465 485 L495 600 L800 600 Z" fill="#63936d"/>
+
+  <!-- Sakura trees -->
+  <g>
+    <path d="M98 465 Q106 360 120 265 Q140 220 185 185" stroke="#7c5649" stroke-width="18" fill="none" stroke-linecap="round"/>
+    <path d="M112 315 Q72 285 42 250" stroke="#7c5649" stroke-width="10" fill="none" stroke-linecap="round"/>
+    <g fill="#f7b7cb">
+      <circle cx="95" cy="215" r="56"/>
+      <circle cx="152" cy="185" r="52"/>
+      <circle cx="198" cy="222" r="44"/>
+      <circle cx="52" cy="240" r="46"/>
+    </g>
+    <g fill="#fdd8e4" opacity="0.9">
+      <circle cx="110" cy="195" r="34"/>
+      <circle cx="165" cy="170" r="28"/>
+      <circle cx="70" cy="225" r="24"/>
+    </g>
+  </g>
+
+  <g>
+    <path d="M715 470 Q704 355 688 260 Q665 210 620 175" stroke="#7c5649" stroke-width="16" fill="none" stroke-linecap="round"/>
+    <g fill="#f4abc2">
+      <circle cx="705" cy="210" r="58"/>
+      <circle cx="645" cy="190" r="48"/>
+      <circle cx="600" cy="228" r="40"/>
+      <circle cx="748" cy="245" r="42"/>
+    </g>
+    <g fill="#ffe1ea" opacity="0.9">
+      <circle cx="678" cy="185" r="32"/>
+      <circle cx="628" cy="195" r="24"/>
+    </g>
+  </g>
+
+  <!-- Blooming flowers left & right -->
+  <g>
+    <circle cx="68" cy="495" r="14" fill="#f28fae"/>
+    <circle cx="105" cy="520" r="17" fill="#c9b4ec"/>
+    <circle cx="155" cy="502" r="13" fill="#ffe194"/>
+    <circle cx="198" cy="536" r="16" fill="#f497b6"/>
+    <circle cx="248" cy="518" r="14" fill="#ffffff"/>
+    <circle cx="132" cy="560" r="18" fill="#ea7fa2"/>
+    <circle cx="215" cy="575" r="15" fill="#b7d7f4"/>
+
+    <circle cx="565" cy="522" r="14" fill="#ffe194"/>
+    <circle cx="615" cy="500" r="17" fill="#f28fae"/>
+    <circle cx="668" cy="528" r="16" fill="#c9b4ec"/>
+    <circle cx="722" cy="498" r="15" fill="#ffffff"/>
+    <circle cx="625" cy="565" r="18" fill="#f497b6"/>
+    <circle cx="708" cy="558" r="16" fill="#b7d7f4"/>
+  </g>
+
+  <!-- Floating sparkles & petals -->
+  <g fill="#fff8d6" opacity="0.9">
+    <circle cx="245" cy="148" r="3.5"/>
+    <circle cx="330" cy="112" r="2.8"/>
+    <circle cx="495" cy="128" r="3.8"/>
+    <circle cx="560" cy="165" r="2.6"/>
+    <circle cx="425" cy="82" r="3.2"/>
+  </g>
+  <g fill="#f9c3d4" opacity="0.88">
+    <ellipse cx="290" cy="240" rx="7" ry="4" transform="rotate(28 290 240)"/>
+    <ellipse cx="520" cy="260" rx="7" ry="4" transform="rotate(-22 520 260)"/>
+    <ellipse cx="360" cy="310" rx="6" ry="3.5" transform="rotate(42 360 310)"/>
+    <ellipse cx="475" cy="335" rx="6" ry="3.5" transform="rotate(-35 475 335)"/>
+    <ellipse cx="195" cy="355" rx="8" ry="4" transform="rotate(15 195 355)"/>
+  </g>
+</svg>

@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e5f1fc"/>
+      <stop offset="50%" stop-color="#fceaf1"/>
+      <stop offset="100%" stop-color="#f9f0d8"/>
+    </linearGradient>
+    <linearGradient id="pond" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8ec5e8"/>
+      <stop offset="100%" stop-color="#5d96c4"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffe7a3"/>
+      <stop offset="100%" stop-color="#d49b39"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="44%" r="42%">
+      <stop offset="0%" stop-color="#fff8d6" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#fff8d6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <rect width="800" height="600" fill="url(#glow)"/>
+
+  <!-- Ornate golden arch -->
+  <path d="M165 460 L165 210 Q400 10 635 210 L635 460" fill="none" stroke="url(#gold)" stroke-width="16" stroke-linecap="round"/>
+  <path d="M192 460 L192 222 Q400 48 608 222 L608 460" fill="none" stroke="#fff4d1" stroke-width="4" opacity="0.8"/>
+
+  <!-- Arch blossoms -->
+  <g fill="#f6b6cb">
+    <circle cx="170" cy="240" r="32"/><circle cx="215" cy="175" r="34"/><circle cx="285" cy="128" r="28"/>
+    <circle cx="630" cy="240" r="32"/><circle cx="585" cy="175" r="34"/><circle cx="515" cy="128" r="28"/>
+  </g>
+  <g fill="#ffe19e">
+    <circle cx="400" cy="96" r="22"/><circle cx="350" cy="112" r="14"/><circle cx="450" cy="112" r="14"/>
+  </g>
+
+  <!-- Royal pond -->
+  <ellipse cx="400" cy="462" rx="340" ry="110" fill="#e9f4fb"/>
+  <ellipse cx="400" cy="468" rx="320" ry="96" fill="url(#pond)"/>
+  <ellipse cx="400" cy="456" rx="185" ry="42" fill="#b7dff5" opacity="0.45"/>
+
+  <!-- Crystal fountain -->
+  <g transform="translate(400, 325)">
+    <ellipse cx="0" cy="108" rx="76" ry="20" fill="#f7f2ea" stroke="#d8b97c" stroke-width="4"/>
+    <rect x="-18" y="38" width="36" height="70" rx="8" fill="#fdf8f0" stroke="#e0c385" stroke-width="3"/>
+    <ellipse cx="0" cy="36" rx="54" ry="14" fill="#eef6fb" stroke="#d8b97c" stroke-width="3"/>
+    <path d="M0 -44 Q-16 -12 0 18 Q16 -12 0 -44 Z" fill="url(#gold)"/>
+    <!-- Water arcs -->
+    <path d="M0 -18 Q-68 -24 -86 98" fill="none" stroke="#ffffff" stroke-width="4" opacity="0.72" stroke-linecap="round"/>
+    <path d="M0 -18 Q68 -24 86 98" fill="none" stroke="#ffffff" stroke-width="4" opacity="0.72" stroke-linecap="round"/>
+  </g>
+
+  <!-- Glowing lotus pads & flowers -->
+  <g>
+    <ellipse cx="195" cy="485" rx="44" ry="14" fill="#6ca680"/>
+    <ellipse cx="605" cy="488" rx="46" ry="14" fill="#6ca680"/>
+    <ellipse cx="295" cy="520" rx="38" ry="12" fill="#77b28a"/>
+    <ellipse cx="515" cy="524" rx="38" ry="12" fill="#77b28a"/>
+
+    <!-- Golden lotus left -->
+    <g transform="translate(195, 476)">
+      <path d="M0 0 Q-22 -28 -6 -36 Q0 -14 0 0" fill="#ffd97d"/>
+      <path d="M0 0 Q22 -28 6 -36 Q0 -14 0 0" fill="#ffd97d"/>
+      <path d="M0 0 Q-34 -12 -26 -24 Q-8 -10 0 0" fill="#ffefb5"/>
+      <path d="M0 0 Q34 -12 26 -24 Q8 -10 0 0" fill="#ffefb5"/>
+      <circle cx="0" cy="-14" r="7" fill="#fff7d6"/>
+    </g>
+    <!-- Pink lotus right -->
+    <g transform="translate(605, 480)">
+      <path d="M0 0 Q-22 -28 -6 -36 Q0 -14 0 0" fill="#f294b4"/>
+      <path d="M0 0 Q22 -28 6 -36 Q0 -14 0 0" fill="#f294b4"/>
+      <path d="M0 0 Q-34 -12 -26 -24 Q-8 -10 0 0" fill="#ffd4e2"/>
+      <path d="M0 0 Q34 -12 26 -24 Q8 -10 0 0" fill="#ffd4e2"/>
+      <circle cx="0" cy="-14" r="7" fill="#fff1a8"/>
+    </g>
+  </g>
+
+  <!-- Floating golden sparkles -->
+  <g fill="#fff8d6">
+    <circle cx="290" cy="240" r="5"/>
+    <circle cx="510" cy="255" r="4.5"/>
+    <circle cx="340" cy="195" r="3.5"/>
+    <circle cx="470" cy="205" r="4"/>
+    <circle cx="255" cy="360" r="4"/>
+    <circle cx="545" cy="350" r="4"/>
+  </g>
+</svg>
