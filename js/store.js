@@ -1,12 +1,23 @@
 // =========================================================
 // shopacctghv — Live Supabase Store Layer
 // Kết nối trực tiếp Supabase PostgreSQL + Auth + Atomic RPC.
-// Tự động fallback an toàn nếu mất mạng.
+// Hỗ trợ Loading / Error states, cache nhẹ và không flash dữ liệu giả.
 // =========================================================
 
 (function () {
   const FAV_KEY = 'shopacctghv_favorites_v1';
   const sb = window.sb;
+
+  const ACCOUNT_PUBLIC_COLS =
+    'id,code,title,category_id,server,level,vip_level,outfit_count,gems,rare_flowers,bind_type,price,original_price,status,featured,images,description,created_at';
+  const COUPON_COLS = 'code,discount_type,value,max_discount,min_order';
+  const PROFILE_COLS = 'id,email,full_name,role,balance';
+  const ORDER_COLS =
+    'id,order_code,account_id,amount,discount_amount,final_amount,payment_method,status,created_at,accounts(code,title,server)';
+  const CRED_COLS = 'account_id,username,password,email,email_password,note';
+  const TX_COLS = 'id,type,amount,reference_code,note,created_at';
+  const CONSIGN_COLS =
+    'id,code,type,server,level,vip_level,outfit_count,bind_type,expected_price,commission_rate,contact_zalo,description,status,admin_note,created_at';
 
   function loadFavs() {
     try {
@@ -23,11 +34,19 @@
     } catch {}
   }
 
+  function safeJsonParse(raw) {
+    try {
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
   function mapAccount(row) {
     return {
       id: row.id,
       code: row.code,
-      slug: row.code.toLowerCase(),
+      slug: String(row.code || row.id).toLowerCase(),
       title: row.title,
       categoryId: row.category_id || 'vip',
       server: row.server,
@@ -43,6 +62,7 @@
       featured: Boolean(row.featured),
       images: Array.isArray(row.images) && row.images.length ? row.images : ['assets/hero-garden.svg'],
       description: row.description || '',
+      createdAt: row.created_at || null,
       credentials: row.credentials || {
         username: 'Đăng nhập & mua để mở khóa',
         password: '••••••••',
@@ -76,6 +96,8 @@
   const state = {
     live: Boolean(sb),
     ready: false,
+    loading: Boolean(sb),
+    error: null,
     session: null,
     user: {
       id: null,
@@ -84,14 +106,19 @@
       role: 'USER',
       balance: 0
     },
-    accounts: JSON.parse(JSON.stringify(window.TGHV_SEED.accounts)),
-    coupons: JSON.parse(JSON.stringify(window.TGHV_SEED.coupons)),
+    // Không flash seed khi đã nối Supabase thật
+    accounts: sb ? [] : JSON.parse(JSON.stringify(window.TGHV_SEED.accounts)),
+    coupons: sb ? [] : JSON.parse(JSON.stringify(window.TGHV_SEED.coupons)),
     consignments: [],
     orders: [],
     transactions: [],
     adminUsers: [],
+    adminUsersLoaded: false,
     favorites: loadFavs()
   };
+
+  let authSyncToken = null;
+  let suppressNextAuthRefresh = false;
 
   const listeners = new Set();
   function emit() {
@@ -119,13 +146,18 @@
   }
 
   async function refreshPublicData() {
-    if (!sb) return;
+    if (!sb) return { ok: true };
     const [accRes, cpnRes] = await Promise.all([
-      sb.from('accounts').select('*').order('created_at', { ascending: false }),
-      sb.from('coupons').select('*').eq('active', true)
+      sb.from('accounts').select(ACCOUNT_PUBLIC_COLS).order('created_at', { ascending: false }),
+      sb.from('coupons').select(COUPON_COLS).eq('active', true)
     ]);
 
-    if (!accRes.error && Array.isArray(accRes.data)) {
+    if (accRes.error) {
+      state.error = 'Không thể tải danh sách tài khoản từ máy chủ. Vui lòng thử lại.';
+      return { ok: false, error: accRes.error };
+    }
+    state.error = null;
+    if (Array.isArray(accRes.data)) {
       state.accounts = accRes.data.map(mapAccount);
     }
     if (!cpnRes.error && Array.isArray(cpnRes.data)) {
@@ -137,6 +169,7 @@
         minOrder: Number(c.min_order) || 0
       }));
     }
+    return { ok: true };
   }
 
   async function refreshUserData() {
@@ -145,15 +178,17 @@
       state.orders = [];
       state.transactions = [];
       state.consignments = [];
+      state.adminUsers = [];
+      state.adminUsersLoaded = false;
       return;
     }
 
     const uid = state.session.user.id;
     const [profRes, ordRes, txRes, conRes] = await Promise.all([
-      sb.from('profiles').select('*').eq('id', uid).maybeSingle(),
-      sb.from('orders').select('*, accounts(code, title, server)').order('created_at', { ascending: false }),
-      sb.from('wallet_transactions').select('*').order('created_at', { ascending: false }).limit(30),
-      sb.from('consignments').select('*').order('created_at', { ascending: false })
+      sb.from('profiles').select(PROFILE_COLS).eq('id', uid).maybeSingle(),
+      sb.from('orders').select(ORDER_COLS).order('created_at', { ascending: false }),
+      sb.from('wallet_transactions').select(TX_COLS).order('created_at', { ascending: false }).limit(30),
+      sb.from('consignments').select(CONSIGN_COLS).order('created_at', { ascending: false })
     ]);
 
     if (profRes.data) {
@@ -167,13 +202,14 @@
     }
 
     if (!ordRes.error && Array.isArray(ordRes.data)) {
-      // Lấy thông tin đăng nhập cho các đơn đã mua (được RLS bảo vệ)
-      const accIds = ordRes.data.map((o) => o.account_id);
+      const accIds = [...new Set(ordRes.data.map((o) => o.account_id).filter(Boolean))];
       let credMap = {};
       if (accIds.length) {
-        const credRes = await sb.from('account_credentials').select('*').in('account_id', accIds);
+        const credRes = await sb.from('account_credentials').select(CRED_COLS).in('account_id', accIds);
         if (!credRes.error && Array.isArray(credRes.data)) {
-          credRes.data.forEach((c) => { credMap[c.account_id] = c; });
+          credRes.data.forEach((c) => {
+            credMap[c.account_id] = c;
+          });
         }
       }
 
@@ -219,22 +255,37 @@
 
   async function init() {
     if (!sb) {
+      state.loading = false;
       state.ready = true;
       emit();
       return;
     }
+    state.loading = true;
+    state.error = null;
     try {
       const { data: { session } } = await sb.auth.getSession();
       state.session = session;
+      authSyncToken = session?.access_token || null;
       await Promise.all([refreshPublicData(), refreshUserData()]);
-      sb.auth.onAuthStateChange(async (_event, session) => {
-        state.session = session;
+
+      sb.auth.onAuthStateChange(async (event, nextSession) => {
+        if (suppressNextAuthRefresh) {
+          suppressNextAuthRefresh = false;
+          authSyncToken = nextSession?.access_token || null;
+          return;
+        }
+        const nextToken = nextSession?.access_token || null;
+        if (event === 'INITIAL_SESSION' && nextToken === authSyncToken) return;
+        authSyncToken = nextToken;
+        state.session = nextSession;
         await Promise.all([refreshPublicData(), refreshUserData()]);
         emit();
       });
     } catch (e) {
       console.error('Lỗi khởi tạo Supabase:', e);
+      state.error = 'Không thể kết nối máy chủ Supabase. Vui lòng kiểm tra mạng và thử lại.';
     }
+    state.loading = false;
     state.ready = true;
     emit();
   }
@@ -249,15 +300,21 @@
     calcDiscount,
     init,
     refresh: async () => {
+      state.error = null;
       await Promise.all([refreshPublicData(), refreshUserData()]);
       emit();
     },
 
     async signIn(email, password) {
       if (!sb) return { ok: false, message: 'Chưa kết nối Supabase.' };
+      suppressNextAuthRefresh = true;
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) return { ok: false, message: error.message };
+      if (error) {
+        suppressNextAuthRefresh = false;
+        return { ok: false, message: error.message };
+      }
       state.session = data.session;
+      authSyncToken = data.session?.access_token || null;
       await Promise.all([refreshPublicData(), refreshUserData()]);
       emit();
       return { ok: true, message: 'Đăng nhập thành công!' };
@@ -265,24 +322,32 @@
 
     async signUp(email, password, fullName) {
       if (!sb) return { ok: false, message: 'Chưa kết nối Supabase.' };
+      suppressNextAuthRefresh = true;
       const { data, error } = await sb.auth.signUp({
         email,
         password,
         options: { data: { full_name: fullName } }
       });
-      if (error) return { ok: false, message: error.message };
+      if (error) {
+        suppressNextAuthRefresh = false;
+        return { ok: false, message: error.message };
+      }
       if (!data.session) {
+        suppressNextAuthRefresh = false;
         return { ok: true, message: 'Đăng ký thành công! Vui lòng kiểm tra email để xác nhận tài khoản.' };
       }
       state.session = data.session;
+      authSyncToken = data.session?.access_token || null;
       await Promise.all([refreshPublicData(), refreshUserData()]);
       emit();
       return { ok: true, message: 'Đăng ký & đăng nhập thành công!' };
     },
 
     async signOut() {
+      suppressNextAuthRefresh = true;
       if (sb) await sb.auth.signOut();
       state.session = null;
+      authSyncToken = null;
       await refreshUserData();
       emit();
     },
@@ -337,8 +402,8 @@
         bind_type: payload.bindType,
         expected_price: Number(payload.expectedPrice) || 0,
         commission_rate: payload.type === 'CONSIGN' ? 10 : 0,
-        contact_zalo: payload.contactZalo,
-        description: payload.description,
+        contact_zalo: String(payload.contactZalo || '').trim(),
+        description: String(payload.description || '').trim(),
         status: 'PENDING'
       });
 
@@ -360,11 +425,13 @@
       return { ok: true };
     },
 
-    async publishFromConsignment(consignmentId) {
+    // Không tự động đăng bán acc với mật khẩu giả; tạo bản nháp để Admin kiểm tra & điền credentials thật
+    buildDraftFromConsignment(consignmentId) {
       const c = state.consignments.find((x) => x.id === consignmentId);
-      if (!c || !sb) return { ok: false, message: 'Không tìm thấy phiếu ký gửi.' };
+      if (!c) return null;
       const code = `TGHV-${String(Math.floor(100 + Math.random() * 899))}`;
-      const res = await this.saveAccount({
+      return {
+        consignmentId: c.id,
         code,
         title: `${c.type === 'CONSIGN' ? 'Ký Gửi' : 'Thu Mua'} ${c.server} • VIP ${c.vipLevel} • ${c.outfitCount} Bộ Hoa`,
         categoryId: c.vipLevel >= 6 ? 'vip' : 'outfit',
@@ -375,16 +442,20 @@
         vipLevel: c.vipLevel,
         outfitCount: c.outfitCount,
         gems: 0,
+        rareFlowers: '',
         bindType: c.bindType,
-        status: 'AVAILABLE',
-        image: 'assets/acc-outfit-collection.svg',
-        description: c.description,
-        username: 'dang_cap_nhat',
-        password: 'ChangeMe@2026'
-      });
-      if (!res.ok) return res;
-      await this.updateConsignmentStatus(consignmentId, 'PUBLISHED', `Đã đăng bán với mã ${res.account.code}`);
-      return { ok: true, code: res.account.code };
+        status: 'RESERVED',
+        featured: false,
+        images: ['assets/acc-outfit-collection.svg'],
+        description: c.description || '',
+        credentials: {
+          username: '',
+          password: '',
+          email: c.bindType === 'Trắng thông tin' ? 'Chưa liên kết (Trắng TT)' : '',
+          emailPassword: '',
+          note: `Chuyển từ phiếu ${c.code || c.id}. Vui lòng đổi mật khẩu và bảo mật ngay sau khi nhận tài khoản.`
+        }
+      };
     },
 
     async saveAccount(data) {
@@ -392,20 +463,38 @@
         return { ok: false, message: 'Chỉ tài khoản ADMIN mới có quyền quản lý kho acc.' };
       }
 
+      const existing = data.id ? state.accounts.find((a) => a.id === data.id) : null;
+      const parsedImages = Array.isArray(data.images)
+        ? data.images.map((s) => String(s).trim()).filter(Boolean)
+        : String(data.imagesText || '')
+            .split(/\r?\n|,/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+
+      const images = parsedImages.length
+        ? parsedImages
+        : existing?.images?.length
+          ? existing.images
+          : data.image
+            ? [data.image]
+            : ['assets/hero-garden.svg'];
+
       const payload = {
-        title: data.title,
+        title: String(data.title || '').trim(),
         category_id: data.categoryId || 'vip',
         server: data.server || 'S1 - Anh Đào',
-        price: Number(data.price) || 0,
-        original_price: Number(data.originalPrice) || Number(data.price) || 0,
-        level: Number(data.level) || 1,
-        vip_level: Number(data.vipLevel) || 0,
-        outfit_count: Number(data.outfitCount) || 0,
-        gems: Number(data.gems) || 0,
+        price: Math.max(0, Number(data.price) || 0),
+        original_price: Math.max(0, Number(data.originalPrice) || Number(data.price) || 0),
+        level: Math.max(1, Number(data.level) || 1),
+        vip_level: Math.max(0, Number(data.vipLevel) || 0),
+        outfit_count: Math.max(0, Number(data.outfitCount) || 0),
+        gems: Math.max(0, Number(data.gems) || 0),
+        rare_flowers: String(data.rareFlowers || '').trim(),
         bind_type: data.bindType || 'Trắng thông tin',
         status: data.status || 'AVAILABLE',
-        description: data.description || '',
-        images: data.image ? [data.image] : ['assets/hero-garden.svg']
+        featured: Boolean(data.featured),
+        description: String(data.description || '').trim(),
+        images
       };
 
       let account;
@@ -414,30 +503,41 @@
           .from('accounts')
           .update(payload)
           .eq('id', data.id)
-          .select()
+          .select(ACCOUNT_PUBLIC_COLS)
           .single();
         if (error) return { ok: false, message: error.message };
         account = updated;
       } else {
-        payload.code = data.code || `TGHV-${Math.floor(100 + Math.random() * 899)}`;
+        payload.code = String(data.code || '').trim() || `TGHV-${Math.floor(100 + Math.random() * 899)}`;
         const { data: inserted, error } = await sb
           .from('accounts')
           .insert(payload)
-          .select()
+          .select(ACCOUNT_PUBLIC_COLS)
           .single();
         if (error) return { ok: false, message: error.message };
         account = inserted;
       }
 
-      if (data.username) {
-        await sb.from('account_credentials').upsert({
+      if (data.username && String(data.username).trim()) {
+        const { error: credErr } = await sb.from('account_credentials').upsert({
           account_id: account.id,
-          username: data.username,
-          password: data.password || 'Pass@2026',
-          email: data.email || 'Chưa liên kết (Trắng TT)',
-          email_password: data.emailPassword || '—',
-          note: 'Vui lòng đổi mật khẩu và bảo mật ngay sau khi nhận tài khoản.'
+          username: String(data.username).trim(),
+          password: String(data.password || '').trim() || '—',
+          email: String(data.email || '').trim() || 'Chưa liên kết (Trắng TT)',
+          email_password: String(data.emailPassword || '').trim() || '—',
+          note: String(data.note || '').trim() || 'Vui lòng đổi mật khẩu và bảo mật ngay sau khi nhận tài khoản.'
         });
+        if (credErr) {
+          return { ok: false, message: `Đã lưu acc nhưng lỗi lưu thông tin bàn giao: ${credErr.message}` };
+        }
+      }
+
+      if (data.consignmentId) {
+        await this.updateConsignmentStatus(
+          data.consignmentId,
+          'PUBLISHED',
+          `Đã tạo bài đăng mã ${account.code} (${payload.status})`
+        );
       }
 
       await refreshPublicData();
@@ -464,11 +564,12 @@
         const res = await fetch('/api/admin', {
           headers: { Authorization: `Bearer ${state.session.access_token}` }
         });
-        const data = await res.json();
-        if (!res.ok) return { ok: false, message: data.error || 'Lỗi tải danh sách người dùng.' };
-        state.adminUsers = data.users || [];
+        const data = safeJsonParse(await res.text());
+        if (!res.ok) return { ok: false, message: data?.error || 'Lỗi tải danh sách người dùng.' };
+        state.adminUsers = data?.users || [];
+        state.adminUsersLoaded = true;
         return { ok: true, users: state.adminUsers };
-      } catch (e) {
+      } catch {
         return { ok: false, message: 'Không kết nối được /api/admin.' };
       }
     },
@@ -486,8 +587,8 @@
           },
           body: JSON.stringify({ action: 'ADJUST_BALANCE', userId, amount, note })
         });
-        const data = await res.json();
-        if (!res.ok) return { ok: false, message: data.error || 'Lỗi điều chỉnh số dư.' };
+        const data = safeJsonParse(await res.text());
+        if (!res.ok) return { ok: false, message: data?.error || 'Lỗi điều chỉnh số dư.' };
         await Promise.all([refreshUserData(), this.fetchAdminUsers()]);
         emit();
         return { ok: true, balance: data.balance };
@@ -509,8 +610,8 @@
           },
           body: JSON.stringify({ action: 'SET_ROLE', userId, role })
         });
-        const data = await res.json();
-        if (!res.ok) return { ok: false, message: data.error || 'Lỗi đổi quyền.' };
+        const data = safeJsonParse(await res.text());
+        if (!res.ok) return { ok: false, message: data?.error || 'Lỗi đổi quyền.' };
         await this.fetchAdminUsers();
         emit();
         return { ok: true };

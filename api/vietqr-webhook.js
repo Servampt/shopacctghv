@@ -3,23 +3,40 @@
 // Nhận biến động số dư từ SePay / Casso / PayOS và tự động
 // cộng tiền ví trên Supabase (có xác thực secret + idempotency).
 // =========================================================
+import crypto from 'node:crypto';
+
+function safeEqual(a, b) {
+  const bufA = Buffer.from(String(a || ''));
+  const bufB = Buffer.from(String(b || ''));
+  if (bufA.length === 0 || bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function safeJsonParse(raw) {
+  try {
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  // 1. Xác thực webhook secret (cấu hình trong Vercel Environment Variables)
-  const expectedSecret = process.env.VIETQR_WEBHOOK_SECRET;
-  const authHeader = req.headers['authorization'] || '';
-  const apiKeyHeader = req.headers['x-api-key'] || '';
+  // 1. Xác thực webhook secret bằng constant-time compare
+  const expectedSecret = process.env.VIETQR_WEBHOOK_SECRET || '';
+  const authHeader = String(req.headers['authorization'] || '');
+  const apiKeyHeader = String(req.headers['x-api-key'] || '');
 
-  if (
-    !expectedSecret ||
-    (authHeader !== `Apikey ${expectedSecret}` &&
-      authHeader !== `Bearer ${expectedSecret}` &&
-      apiKeyHeader !== expectedSecret)
-  ) {
+  const validAuth =
+    Boolean(expectedSecret) &&
+    (safeEqual(authHeader, `Apikey ${expectedSecret}`) ||
+      safeEqual(authHeader, `Bearer ${expectedSecret}`) ||
+      safeEqual(apiKeyHeader, expectedSecret));
+
+  if (!validAuth) {
     return res.status(401).json({ error: 'Unauthorized webhook' });
   }
 
@@ -31,12 +48,18 @@ export default async function handler(req, res) {
 
   try {
     const body = req.body || {};
+
+    // Bỏ qua giao dịch tiền ra nếu payload có transferType
+    if (body.transferType && String(body.transferType).toLowerCase() !== 'in') {
+      return res.status(200).json({ ok: true, ignored: true, reason: 'Non-incoming transferType' });
+    }
+
     // Hỗ trợ cấu trúc phổ biến của SePay (transferAmount, content, referenceCode / id)
     const amount = Number(body.transferAmount || body.amount || 0);
     const content = String(body.content || body.description || '');
     const referenceCode = String(body.referenceCode || body.id || body.tid || '');
 
-    if (!amount || amount <= 0 || !referenceCode) {
+    if (!Number.isFinite(amount) || amount <= 0 || !referenceCode) {
       return res.status(400).json({ error: 'Invalid transaction payload' });
     }
 
@@ -57,16 +80,17 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         p_user_id: userId,
-        p_amount: amount,
+        p_amount: Math.round(amount),
         p_reference_code: referenceCode,
         p_note: `Nạp VietQR tự động (${content.slice(0, 80)})`
       })
     });
 
-    const data = await rpcRes.json();
+    const rawText = await rpcRes.text();
+    const data = safeJsonParse(rawText);
     if (!rpcRes.ok) {
-      console.error('Supabase RPC error:', data);
-      return res.status(500).json({ error: 'Failed to process deposit', detail: data });
+      console.error('Supabase RPC error:', rpcRes.status, data || rawText);
+      return res.status(500).json({ error: 'Failed to process deposit', detail: data || rawText.slice(0, 200) });
     }
 
     return res.status(200).json({ ok: true, result: data });
