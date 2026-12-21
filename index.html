@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>shopacctghv — Shop Mua Bán, Thu Mua &amp; Ký Gửi Acc Thế Giới Hoa Viên</title>
-  <meta name="description" content="shopacctghv: Hệ thống mua bán tự động, thu mua và ký gửi tài khoản game Thế Giới Hoa Viên uy tín, trắng thông tin, giao acc tức thì 24/7." />
+  <meta name="description" content="shopacctghv: Hệ thống mua bán tự động, túi mù, vòng quay may mắn, điểm danh nhận quà và ký gửi tài khoản game Thế Giới Hoa Viên." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Lora:wght@600;700&display=swap" rel="stylesheet" />
@@ -30,18 +30,37 @@
       <nav class="nav-links" id="desktop-nav" aria-label="Điều hướng chính">
         <a href="#/" class="nav-link" data-route="/">Trang chủ</a>
         <a href="#/tai-khoan" class="nav-link" data-route="/tai-khoan">Kho acc</a>
+        <a href="#/san-deal" class="nav-link" data-route="/san-deal">Túi mù &amp; Sale</a>
         <a href="#/thu-mua-ky-gui" class="nav-link" data-route="/thu-mua-ky-gui">Thu mua / Ký gửi</a>
+        <div class="nav-dropdown">
+          <button type="button" class="nav-link nav-dropdown-btn" id="playground-btn" aria-expanded="false">Sân chơi ▾</button>
+          <div class="nav-dropdown-menu" id="playground-menu">
+            <a href="#/vong-quay">🎡 Vòng quay may mắn</a>
+            <a href="#/diem-danh">💧 Điểm danh 7 ngày</a>
+            <a href="#/diem-danh">🌸 Tiệm đổi Hoa Xu</a>
+          </div>
+        </div>
         <a href="#/nap-tien" class="nav-link" data-route="/nap-tien">Nạp tiền</a>
         <a href="#/huong-dan" class="nav-link" data-route="/huong-dan">Hướng dẫn</a>
-        <a href="#/admin" class="nav-link" data-route="/admin">Admin</a>
+        <a href="#/admin" class="nav-link" data-route="/admin" id="nav-admin-link" style="display:none;">Admin</a>
       </nav>
 
       <div class="header-actions">
+        <a href="#/diem-danh" class="points-pill tabular" id="header-points-pill" title="Hoa Xu tích điểm" style="display:none;">
+          🌸 <span id="header-points">0</span>
+        </a>
         <button class="wallet-pill" id="header-wallet-btn" type="button" title="Nạp tiền ví">
           <span class="wallet-label">Ví:</span>
           <span id="header-balance" class="tabular">—</span>
           <span aria-hidden="true">+</span>
         </button>
+        <a href="#/gio-hang" class="icon-btn" title="Giỏ hàng" aria-label="Giỏ hàng">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+          </svg>
+          <span class="icon-badge tabular" id="header-cart-count" style="display:none;">0</span>
+        </a>
         <a href="#/ho-so" class="icon-btn" title="Hồ sơ &amp; Lịch sử mua hàng" aria-label="Hồ sơ">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
@@ -64,11 +83,15 @@
   <nav class="mobile-nav" id="mobile-nav" aria-label="Menu di động">
     <a href="#/" class="nav-link" data-route="/">Trang chủ</a>
     <a href="#/tai-khoan" class="nav-link" data-route="/tai-khoan">Kho acc</a>
+    <a href="#/san-deal" class="nav-link" data-route="/san-deal">Túi mù &amp; Deal Giờ Vàng</a>
+    <a href="#/vong-quay" class="nav-link" data-route="/vong-quay">Vòng quay may mắn</a>
+    <a href="#/diem-danh" class="nav-link" data-route="/diem-danh">Điểm danh &amp; Đổi Hoa Xu</a>
     <a href="#/thu-mua-ky-gui" class="nav-link" data-route="/thu-mua-ky-gui">Thu mua / Ký gửi</a>
     <a href="#/nap-tien" class="nav-link" data-route="/nap-tien">Nạp tiền VietQR</a>
+    <a href="#/gio-hang" class="nav-link" data-route="/gio-hang">Giỏ hàng</a>
     <a href="#/ho-so" class="nav-link" data-route="/ho-so">Hồ sơ &amp; Lịch sử mua</a>
     <a href="#/huong-dan" class="nav-link" data-route="/huong-dan">Hướng dẫn &amp; Chính sách</a>
-    <a href="#/admin" class="nav-link" data-route="/admin">Quản trị (Admin)</a>
+    <a href="#/admin" class="nav-link" data-route="/admin" id="mobile-admin-link" style="display:none;">Quản trị (Admin)</a>
   </nav>
 
   <!-- Main Content -->
@@ -86,16 +109,16 @@
             <div>shopacctghv<span class="sub">Thế Giới Hoa Viên</span></div>
           </a>
           <p style="margin: 0; max-width: 320px;">
-            Chuyên mua bán tự động, thu mua và ký gửi tài khoản game Thế Giới Hoa Viên uy tín, bảo hành minh bạch, hỗ trợ đổi thông tin 24/7.
+            Chuyên mua bán tự động, túi mù, vòng quay may mắn, thu mua và ký gửi tài khoản game Thế Giới Hoa Viên uy tín 24/7.
           </p>
         </div>
         <div>
-          <h4>Danh mục nhanh</h4>
+          <h4>Danh mục &amp; Sân chơi</h4>
           <ul class="footer-links">
             <li><a href="#/tai-khoan?cat=vip">Acc VIP Cao</a></li>
-            <li><a href="#/tai-khoan?cat=outfit">Trang Phục Hiếm</a></li>
-            <li><a href="#/tai-khoan?cat=clean">Trắng Thông Tin</a></li>
-            <li><a href="#/tai-khoan?cat=starter">Acc Tân Thủ</a></li>
+            <li><a href="#/san-deal">Túi mù &amp; Flash Sale</a></li>
+            <li><a href="#/vong-quay">Vòng quay may mắn</a></li>
+            <li><a href="#/diem-danh">Điểm danh 7 ngày</a></li>
           </ul>
         </div>
         <div>
@@ -119,10 +142,19 @@
       </div>
       <div class="footer-bottom">
         <span>© 2026 shopacctghv. Kết nối dữ liệu trực tiếp qua <strong>Supabase PostgreSQL</strong> &amp; <strong>Vercel</strong>.</span>
-        <span>Hỗ trợ: Zalo / Fanpage shopacctghv</span>
+        <div class="footer-social-row" id="footer-contact-links"></div>
       </div>
     </div>
   </footer>
+
+  <!-- Mobile Bottom Navigation Bar (5 tabs) -->
+  <nav class="bottom-nav" id="bottom-nav" aria-label="Điều hướng nhanh trên di động">
+    <a href="#/" class="bottom-nav-item" data-route="/"><span>🏠</span><small>Trang chủ</small></a>
+    <a href="#/tai-khoan" class="bottom-nav-item" data-route="/tai-khoan"><span>🌸</span><small>Kho acc</small></a>
+    <a href="#/vong-quay" class="bottom-nav-item" data-route="/vong-quay"><span>🎡</span><small>Vòng quay</small></a>
+    <a href="#/diem-danh" class="bottom-nav-item" data-route="/diem-danh"><span>💧</span><small>Điểm danh</small></a>
+    <a href="#/ho-so" class="bottom-nav-item" data-route="/ho-so"><span>👤</span><small>Hồ sơ</small></a>
+  </nav>
 
   <!-- Modal -->
   <div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true">
@@ -138,9 +170,15 @@
   <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script defer src="js/config.js"></script>
   <script defer src="js/supabase-client.js"></script>
   <script defer src="js/data.js"></script>
   <script defer src="js/store.js"></script>
+  <script defer src="js/features/contact.js"></script>
+  <script defer src="js/features/wheel.js"></script>
+  <script defer src="js/features/checkin.js"></script>
+  <script defer src="js/features/shop-extras.js"></script>
+  <script defer src="js/features/admin-extras.js"></script>
   <script defer src="js/app.js"></script>
 </body>
 </html>

@@ -7,8 +7,8 @@
   const S = window.TGHVStore;
   const SEED = window.TGHV_SEED;
 
-  // Cấu hình tập trung (giữ nguyên thông tin ngân hàng gốc)
-  const BANK_CONFIG = {
+  // Cấu hình tập trung từ js/config.js (giữ nguyên thông tin ngân hàng gốc)
+  const BANK_CONFIG = window.SHOP_BANK || {
     bankId: 'MB',
     bankName: 'MB Bank',
     accountNo: '0326877180',
@@ -292,12 +292,39 @@
       balEl.textContent = st.user.id ? S.formatVND(st.user.balance) : 'Đăng nhập';
     }
 
+    // Hoa Xu pill
+    const ptsPill = document.getElementById('header-points-pill');
+    const ptsVal = document.getElementById('header-points');
+    if (ptsPill && ptsVal) {
+      ptsPill.style.display = st.user.id ? 'inline-flex' : 'none';
+      ptsVal.textContent = st.user.rewardPoints || 0;
+    }
+
+    // Cart badge
+    const cartBadge = document.getElementById('header-cart-count');
+    if (cartBadge) {
+      const cnt = (st.cart || []).length;
+      cartBadge.style.display = cnt ? 'grid' : 'none';
+      cartBadge.textContent = cnt;
+    }
+
+    // Ẩn link Admin với khách thường
+    const isAdmin = st.user.id && st.user.role === 'ADMIN';
+    const navAdmin = document.getElementById('nav-admin-link');
+    const mobAdmin = document.getElementById('mobile-admin-link');
+    if (navAdmin) navAdmin.style.display = isAdmin ? '' : 'none';
+    if (mobAdmin) mobAdmin.style.display = isAdmin ? '' : 'none';
+
     const routePath = getCurrentRoute().path;
-    document.querySelectorAll('.nav-link').forEach((link) => {
+    document.querySelectorAll('.nav-link, .bottom-nav-item').forEach((link) => {
       const r = link.getAttribute('data-route');
+      if (!r) return;
       const isActive = r === '/' ? routePath === '/' : routePath.startsWith(r);
       link.classList.toggle('active', isActive);
     });
+
+    window.TGHVContact?.renderFooterLinks?.();
+    window.TGHVShopExtras?.renderCompareBar?.(S, openModal);
   }
 
   function getCurrentRoute() {
@@ -359,12 +386,18 @@
           </div>
           <div class="acc-footer">
             <div class="price-block">
-              <span class="price-now">${S.formatVND(acc.price)}</span>
-              ${acc.originalPrice > acc.price ? `<span class="price-old">${S.formatVND(acc.originalPrice)}</span>` : ''}
+              <span class="price-now">${S.formatVND(acc.effectivePrice || acc.price)}</span>
+              ${acc.originalPrice > (acc.effectivePrice || acc.price) ? `<span class="price-old">${S.formatVND(acc.originalPrice)}</span>` : ''}
             </div>
-            <a href="#/tai-khoan/${esc(acc.id)}" class="btn btn-sm ${acc.status === 'AVAILABLE' ? 'btn-primary' : 'btn-outline'}">
-              ${acc.status === 'AVAILABLE' ? 'Xem & Mua' : 'Chi tiết'}
-            </a>
+            <div class="flex-gap" style="gap:5px;flex-wrap:nowrap;">
+              ${acc.status === 'AVAILABLE' ? `
+                <button type="button" class="btn btn-sm btn-outline" data-add-cart="${esc(acc.id)}" title="Thêm vào giỏ" aria-label="Thêm vào giỏ">🛒</button>
+                <button type="button" class="btn btn-sm btn-outline" data-cmp-acc="${esc(acc.id)}" title="So sánh" aria-label="So sánh">⇄</button>
+              ` : ''}
+              <a href="#/tai-khoan/${esc(acc.id)}" class="btn btn-sm ${acc.status === 'AVAILABLE' ? 'btn-primary' : 'btn-outline'}">
+                ${acc.status === 'AVAILABLE' ? 'Xem' : 'Chi tiết'}
+              </a>
+            </div>
           </div>
         </div>
       </article>
@@ -555,6 +588,12 @@
               </div>
             `).join('')}
           </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container">
+          ${window.TGHVContact ? window.TGHVContact.renderCommunitySection() : ''}
         </div>
       </section>
 
@@ -783,6 +822,7 @@
       appEl.innerHTML = `<section class="section"><div class="container"><div class="empty-state"><div class="emoji">🥀</div><h3>Không tìm thấy tài khoản</h3><a href="#/tai-khoan" class="btn btn-primary mt-2">Quay lại kho acc</a></div></div></section>`;
       return;
     }
+    S.pushRecent(acc.id);
 
     const images = acc.images?.length ? acc.images : ['assets/hero-garden.svg'];
     if (activeGalleryIdx >= images.length) activeGalleryIdx = 0;
@@ -868,7 +908,8 @@
                 <a href="#/nap-tien" class="btn btn-outline mt-2" style="width:100%;">
                   Số dư ví hiện tại: <span class="tabular">${st.user.id ? S.formatVND(st.user.balance) : 'Chưa đăng nhập'}</span> (+ Nạp thêm)
                 </a>
-              ` : `
+                <div id="detail-contact-actions"></div>
+              ` : adminTab === 'settings' || adminTab === 'requests' ? `` : `
                 <button class="btn btn-outline btn-lg" type="button" style="width:100%;" disabled>
                   ${acc.status === 'RESERVED' ? 'Acc đang được giữ chỗ' : 'Tài khoản đã bán'}
                 </button>
@@ -888,6 +929,12 @@
     `;
 
     document.getElementById('gallery-main').addEventListener('click', () => openLightbox(images[activeGalleryIdx]));
+    const contactSlot = document.getElementById('detail-contact-actions');
+    if (contactSlot && window.TGHVContact) {
+      const ca = window.TGHVContact.renderAccountContactButtons(acc, copyText, showToast);
+      contactSlot.innerHTML = ca.html;
+      ca.bind(contactSlot);
+    }
     appEl.querySelectorAll('[data-thumb]').forEach((el) => {
       el.addEventListener('click', () => {
         activeGalleryIdx = Number(el.getAttribute('data-thumb'));
@@ -1324,7 +1371,7 @@
                 </div>
                 <a href="#/nap-tien" class="btn btn-primary">+ Nạp tiền</a>
                 <button class="btn btn-outline" type="button" id="logout-btn">Đăng xuất</button>
-              ` : `
+              ` : adminTab === 'settings' || adminTab === 'requests' ? `` : `
                 <button class="btn btn-primary" type="button" id="login-open-btn">Đăng nhập / Đăng ký</button>
               `}
             </div>
@@ -1504,7 +1551,11 @@
             <button class="tab-btn ${adminTab === 'consignments' ? 'active' : ''}" type="button" data-atab="consignments">Thu mua / Ký gửi (${allConsigns.length})</button>
             <button class="tab-btn ${adminTab === 'orders' ? 'active' : ''}" type="button" data-atab="orders">Đơn hàng (${allOrders.length})</button>
             <button class="tab-btn ${adminTab === 'users' ? 'active' : ''}" type="button" data-atab="users">Người dùng &amp; Ví (${st.adminUsers.length})</button>
+            <button class="tab-btn ${adminTab === 'requests' ? 'active' : ''}" type="button" data-atab="requests">Yêu cầu V2</button>
+            <button class="tab-btn ${adminTab === 'settings' ? 'active' : ''}" type="button" data-atab="settings">Cấu hình &amp; Liên hệ</button>
           </div>
+
+          <div id="admin-extra-container"></div>
 
           ${adminTab === 'accounts' ? `
             <div class="admin-toolbar">
@@ -1591,7 +1642,7 @@
                 </tbody>
               </table>
             </div>
-          ` : `
+          ` : adminTab === 'settings' || adminTab === 'requests' ? `` : `
             <div class="admin-toolbar">
               <input class="input" id="admin-ord-q" placeholder="Tìm mã đơn, mã acc..." value="${esc(adminFilter.orderQ)}" />
             </div>
@@ -1613,7 +1664,7 @@
                   </tbody>
                 </table>
               </div>
-            ` : `<div class="empty-state"><div class="emoji">📋</div><h3>Chưa có đơn hàng phù hợp</h3></div>`}
+            ` : adminTab === 'settings' || adminTab === 'requests' ? `` : `<div class="empty-state"><div class="emoji">📋</div><h3>Chưa có đơn hàng phù hợp</h3></div>`}
           `}
         </div>
       </section>
@@ -1629,6 +1680,18 @@
         renderAdmin();
       });
     });
+
+    if (adminTab === 'settings' && window.TGHVAdminExtras) {
+      window.TGHVAdminExtras.renderContactSettingsTab({
+        container: document.getElementById('admin-extra-container'),
+        S, showToast, rerender: renderAdmin
+      });
+    } else if (adminTab === 'requests' && window.TGHVAdminExtras) {
+      window.TGHVAdminExtras.renderRequestsTab({
+        container: document.getElementById('admin-extra-container'),
+        S, showToast, rerender: renderAdmin
+      });
+    }
 
     document.getElementById('admin-acc-q')?.addEventListener('input', (e) => {
       adminFilter.q = e.target.value;
@@ -1914,7 +1977,7 @@
             </ul>
           </div>
 
-          <div class="panel-card">
+          <div class="panel-card mb-3">
             <h3>3. Chính sách bảo hành &amp; Ký gửi</h3>
             <ul class="text-muted mt-2" style="line-height:1.85;">
               <li><strong>Bảo hành sai mô tả:</strong> Hoàn 100% giá trị đơn vào ví nếu tài khoản không đúng thông tin shop đăng.</li>
@@ -1922,6 +1985,8 @@
               <li><strong>Phí ký gửi:</strong> 10% trên giá bán thành công, thanh toán cho người gửi sau khi hoàn tất bàn giao.</li>
             </ul>
           </div>
+
+          ${window.TGHVContact ? window.TGHVContact.renderCommunitySection() : ''}
         </div>
       </section>
     `;
@@ -1939,6 +2004,21 @@
         btn.textContent = added ? '♥' : '♡';
         btn.setAttribute('aria-label', added ? 'Bỏ yêu thích' : 'Thêm yêu thích');
         showToast(added ? 'Đã thêm vào yêu thích.' : 'Đã bỏ yêu thích.');
+      });
+    });
+    scope.querySelectorAll('[data-add-cart]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const added = S.toggleCart(btn.getAttribute('data-add-cart'));
+        showToast(added ? 'Đã thêm vào giỏ hàng.' : 'Đã bỏ khỏi giỏ hàng.', added ? 'success' : 'info');
+      });
+    });
+    scope.querySelectorAll('[data-cmp-acc]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const res = S.toggleCompare(btn.getAttribute('data-cmp-acc'));
+        if (!res.ok) return showToast(res.message, 'error');
+        showToast(res.added ? 'Đã thêm vào bảng so sánh.' : 'Đã bỏ khỏi so sánh.');
       });
     });
     scope.querySelectorAll('[data-retry-load]').forEach((btn) => {
@@ -1962,6 +2042,18 @@
     if (path.startsWith('/tai-khoan/')) {
       activeGalleryIdx = 0;
       return renderDetail(path.replace('/tai-khoan/', ''));
+    }
+    if (path === '/san-deal' && window.TGHVShopExtras) {
+      return window.TGHVShopExtras.renderDeals({ appEl, S, renderAccountCard, bindCardActions, showToast, openModal, openAuthModal });
+    }
+    if (path === '/gio-hang' && window.TGHVShopExtras) {
+      return window.TGHVShopExtras.renderCart({ appEl, S, showToast, openAuthModal });
+    }
+    if (path === '/vong-quay' && window.TGHVWheel) {
+      return window.TGHVWheel.render({ appEl, S, showToast, openModal, openAuthModal });
+    }
+    if (path === '/diem-danh' && window.TGHVCheckin) {
+      return window.TGHVCheckin.render({ appEl, S, showToast, openAuthModal });
     }
     if (path === '/thu-mua-ky-gui') return renderConsignment();
     if (path === '/nap-tien') return renderTopup();
@@ -2039,6 +2131,22 @@
   mobileMenuBtn.addEventListener('click', () => {
     setMobileNav(!mobileNav.classList.contains('open'));
   });
+  const pgBtn = document.getElementById('playground-btn');
+  const pgMenu = document.getElementById('playground-menu');
+  if (pgBtn && pgMenu) {
+    pgBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = !pgMenu.classList.contains('open');
+      pgMenu.classList.toggle('open', open);
+      pgBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.addEventListener('click', () => {
+      pgMenu.classList.remove('open');
+      pgBtn.setAttribute('aria-expanded', 'false');
+    });
+    pgMenu.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => pgMenu.classList.remove('open')));
+  }
+  window.TGHVContact?.mountFloatingWidget?.(openModal);
   document.getElementById('footer-refresh-data')?.addEventListener('click', async () => {
     await S.refresh();
     showToast('Đã đồng bộ lại dữ liệu từ Supabase.', 'success');

@@ -1,7 +1,10 @@
 // =========================================================
 // Vercel Serverless Function: /api/vietqr-webhook
-// Nhận biến động số dư từ SePay / Casso / PayOS và tự động
-// cộng tiền ví trên Supabase (có xác thực secret + idempotency).
+// Hỗ trợ:
+//  - Nạp ví tự động: "TGHV <uuid>" (có hoặc không có dấu '-')
+//  - Thanh toán đơn trực tiếp: "TGHVORD <order_code>"
+//  - Constant-time secret check, transferType === 'in',
+//    thông báo tùy chọn Telegram / Discord.
 // =========================================================
 import crypto from 'node:crypto';
 
@@ -20,12 +23,37 @@ function safeJsonParse(raw) {
   }
 }
 
+async function notifyShop(text) {
+  const tasks = [];
+  const tgToken = process.env.TELEGRAM_BOT_TOKEN;
+  const tgChat = process.env.TELEGRAM_CHAT_ID;
+  if (tgToken && tgChat) {
+    tasks.push(
+      fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: tgChat, text })
+      }).catch(() => {})
+    );
+  }
+  const discordUrl = process.env.DISCORD_WEBHOOK_URL;
+  if (discordUrl) {
+    tasks.push(
+      fetch(discordUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: text })
+      }).catch(() => {})
+    );
+  }
+  if (tasks.length) await Promise.allSettled(tasks);
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  // 1. Xác thực webhook secret bằng constant-time compare
   const expectedSecret = process.env.VIETQR_WEBHOOK_SECRET || '';
   const authHeader = String(req.headers['authorization'] || '');
   const apiKeyHeader = String(req.headers['x-api-key'] || '');
@@ -48,13 +76,10 @@ export default async function handler(req, res) {
 
   try {
     const body = req.body || {};
-
-    // Bỏ qua giao dịch tiền ra nếu payload có transferType
     if (body.transferType && String(body.transferType).toLowerCase() !== 'in') {
       return res.status(200).json({ ok: true, ignored: true, reason: 'Non-incoming transferType' });
     }
 
-    // Hỗ trợ cấu trúc phổ biến của SePay (transferAmount, content, referenceCode / id)
     const amount = Number(body.transferAmount || body.amount || 0);
     const content = String(body.content || body.description || '');
     const referenceCode = String(body.referenceCode || body.id || body.tid || '');
@@ -63,14 +88,41 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Invalid transaction payload' });
     }
 
-    // Tìm mã user dạng UUID trong nội dung CK: hỗ trợ cả có dấu '-' và bị ngân hàng bỏ dấu '-'
+    // 1. Thanh toán đơn trực tiếp: TGHVORD DH-XXXXXXXX
+    const ordMatch = content.match(/TGHVORD\s*(DH-?[0-9A-F]{6,10})/i);
+    if (ordMatch) {
+      const rawCode = ordMatch[1].toUpperCase();
+      const orderCode = rawCode.startsWith('DH-') ? rawCode : rawCode.replace(/^DH/, 'DH-');
+      const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/complete_vietqr_order`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`
+        },
+        body: JSON.stringify({
+          p_order_code: orderCode,
+          p_amount: Math.round(amount),
+          p_reference_code: referenceCode
+        })
+      });
+      const rawText = await rpcRes.text();
+      const data = safeJsonParse(rawText);
+      if (!rpcRes.ok) {
+        console.error('complete_vietqr_order error:', rpcRes.status, data || rawText);
+        return res.status(500).json({ error: 'Failed to complete order', detail: data || rawText.slice(0, 200) });
+      }
+      await notifyShop(`🛒 [shopacctghv] Đơn ${orderCode} đã nhận ${Math.round(amount).toLocaleString('vi-VN')}đ (Ref: ${referenceCode})`);
+      return res.status(200).json({ ok: true, mode: 'ORDER', result: data });
+    }
+
+    // 2. Nạp ví tự động: TGHV <uuid> (có hoặc không có dấu '-')
     const match = content.match(/TGHV\s*([0-9a-f]{8})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{12})/i);
     if (!match) {
       return res.status(200).json({ ok: true, ignored: true, reason: 'No matching TGHV user memo' });
     }
     const userId = `${match[1]}-${match[2]}-${match[3]}-${match[4]}-${match[5]}`.toLowerCase();
 
-    // Gọi RPC atomic trên Supabase bằng Service Role Key
     const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/process_vietqr_deposit`, {
       method: 'POST',
       headers: {
@@ -93,7 +145,10 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: 'Failed to process deposit', detail: data || rawText.slice(0, 200) });
     }
 
-    return res.status(200).json({ ok: true, result: data });
+    if (!data?.duplicate) {
+      await notifyShop(`💰 [shopacctghv] Nạp ví +${Math.round(amount).toLocaleString('vi-VN')}đ • User: ${userId.slice(0, 8)}... (Ref: ${referenceCode})`);
+    }
+    return res.status(200).json({ ok: true, mode: 'DEPOSIT', result: data });
   } catch (err) {
     console.error('Webhook error:', err);
     return res.status(500).json({ error: 'Internal server error' });
